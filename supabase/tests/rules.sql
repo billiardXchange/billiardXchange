@@ -1,0 +1,68 @@
+-- Checks the marketplace rules as real users would hit them. Any failure stops the run.
+\set ON_ERROR_STOP on
+create function pg_temp.fails(q text, want text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then
+    if sqlerrm ilike '%'||want||'%' then raise notice 'ok   blocked: %', want; return; end if;
+    raise exception 'expected "%" but got "%"', want, sqlerrm;
+  end;
+  raise exception 'should have been blocked: %', q;
+end $$;
+create function pg_temp.eq(name text, got anyelement, want anyelement) returns void language plpgsql as $$
+begin if got is distinct from want then raise exception '%: got %, want %', name, got, want; end if; raise notice 'ok   %', name; end $$;
+
+\set ana 'aaaaaaaa-0000-0000-0000-000000000001'
+\set bo  'bbbbbbbb-0000-0000-0000-000000000002'
+\set rev 'cccccccc-0000-0000-0000-000000000003'
+insert into auth.users values (:'ana'), (:'bo'), (:'rev'); insert into public.staff values (:'rev');
+select pg_temp.eq('profiles made on sign-up', (select count(*) from profiles), 3::bigint);
+select pg_temp.eq('fee $600', selling_fee_cents(60000), 6000), pg_temp.eq('fee $2,000', selling_fee_cents(200000), 20000),
+       pg_temp.eq('fee $2,001', selling_fee_cents(200100), 20006), pg_temp.eq('fee $5,000', selling_fee_cents(500000), 38000);
+select pg_temp.eq('ivory caught', mentions_ivory('Ivory ferrule'), true), pg_temp.eq('ivory-colored allowed', mentions_ivory('ivory-colored rings'), false);
+
+set role authenticated; set test.uid = :'ana';
+insert into listings (category, status, title) values ('Shafts', 'live', 'Spare shaft') returning id as lid \gset
+select pg_temp.eq('new listings start as drafts', (select status from listings where id = :lid), 'draft'::listing_status);
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'Not ready for review');
+select pg_temp.fails(format('update listings set status=''live'' where id=%s', :lid), 'Sellers cannot');
+select pg_temp.fails(format('insert into listings (category, seller_id) values (''Chalk'', %L)', :'bo'), 'row-level security');
+select pg_temp.fails(format('insert into staff values (%L)', :'ana'), 'permission denied');
+update listings set maker='Test', condition='Good', description=repeat('d',45), flaws='None', price_cents=25000, ship_cents=1500, will_insure=true,
+  details='{"n":"1","jp":"No","noiv":"Yes","jm":"Phenolic","pin":"Radial","s0.wt":"4","s0.len":"29","s0.dia":"12.75","s0.tip":"Moori Medium","s0.fer":"Aegis","s0.str":"No","s0.jl":"Yes","s0.scr":"No","s0.dent":"No"}' where id=:lid;
+insert into listing_media (listing_id, kind, slot, path) select :lid, 'photo', 'p'||i, :'ana'||'/'||:lid||'/'||i from generate_series(1,4) i;
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'flaw photo s0.str, roll video s0');
+insert into listing_media (listing_id, kind, slot, path) values (:lid,'flaw','s0.str',:'ana'||'/'||:lid||'/f');
+select pg_temp.fails(format('insert into listing_media (listing_id,kind,slot,path,seconds) values (%s,''roll'',''s0'',%L,31)', :lid, :'ana'||'/'||:lid||'/r'), 'seconds');
+insert into listing_media (listing_id, kind, slot, path, seconds) values (:lid,'roll','s0',:'ana'||'/'||:lid||'/r',10);
+update listings set details = details || '{"s0.jl":"No"}' where id=:lid;
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 's0.tl');
+update listings set details = details || '{"s0.jl":"Yes","s0.fer":"Ivory"}' where id=:lid;
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'ivory');
+update listings set details = details || '{"s0.fer":"Natural material"}' where id=:lid;
+update listings set status='pending' where id=:lid;
+select pg_temp.fails(format('update listings set price_cents=99900 where id=%s', :lid), 'back to draft');
+select pg_temp.fails(format('insert into listing_media (listing_id,kind,slot,path) values (%s,''photo'',''p9'',%L)', :lid, :'ana'||'/'||:lid||'/9'), 'row-level security');
+
+set test.uid = :'bo';
+select pg_temp.eq('others cannot see pending', (select count(*) from listings), 0::bigint), pg_temp.eq('or its media', (select count(*) from listing_media), 0::bigint);
+update listings set status='live' where id=:lid;
+set test.uid = :'rev';
+select pg_temp.eq('a buyer cannot approve', (select status from listings where id=:lid), 'pending'::listing_status);
+select pg_temp.fails(format('update listings set status=''fixes'' where id=%s', :lid), 'Tell the seller');
+select pg_temp.fails(format('update listings set title=''Changed by staff'' where id=%s', :lid), 'back to draft');
+update listings set status='live' where id=:lid;
+insert into listings (category) values ('Chalk') returning id as own \gset
+select pg_temp.fails(format('update listings set status=''live'' where id=%s', :own), 'Sellers cannot');
+set role anon; set test.uid = '';
+select pg_temp.eq('visitors see live listings', (select count(*) from listings), 1::bigint), pg_temp.eq('search finds the tip', (select count(*) from listings where search @@ websearch_to_tsquery('english','moori')), 1::bigint);
+select pg_temp.fails('insert into listings (category) values (''Chalk'')', 'permission denied');
+set role authenticated; set test.uid = :'ana';
+select pg_temp.fails(format('update listings set status=''sold'' where id=%s', :lid), 'Sellers cannot');
+insert into storage.objects (bucket_id,name) values ('listing-media', :'ana'||'/'||:lid||'/r'), ('listing-media', :'ana'||'/'||:lid||'/unused');
+select pg_temp.fails(format('insert into storage.objects (bucket_id,name) values (''listing-media'',%L)', :'bo'||'/1/x'), 'row-level security');
+delete from storage.objects; update storage.objects set name='swapped';
+select pg_temp.eq('files in use cannot be deleted or swapped', (select string_agg(name, ',') from storage.objects), :'ana'||'/'||:lid||'/r');
+update listings set status='draft' where id=:lid; update listings set price_cents=19900 where id=:lid;
+insert into saves (listing_id) values (:lid);
+set test.uid = :'bo'; select pg_temp.eq('saves are private', (select count(*) from saves), 0::bigint);
+\echo ALL RULES PASS

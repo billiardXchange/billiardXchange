@@ -2,6 +2,13 @@
 
 A marketplace like Poshmark for pool gear. `prototype/index.html` is a working prototype of every rule below. It has no server: data is saved in the browser, and listings, sellers, shops, and replies are samples.
 
+## What is here
+- `prototype/index.html`: the clickable prototype
+- `supabase/migrations`: the real database, covering accounts, listings, photos and videos, and review
+- `supabase/tests/run.sh`: checks the rules in a throwaway local Postgres
+
+Hosting: the website on GoDaddy; accounts, database, and files on Supabase. Sign-in: email and Google.
+
 ## Decided
 - **Categories:** cues, shafts, cases, tips, chalk, gloves, extensions, accessories.
 - **Review:** a team member approves every listing before it goes live.
