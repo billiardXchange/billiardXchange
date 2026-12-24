@@ -1,0 +1,52 @@
+# BilliardXchange: rules and build plan
+
+A marketplace like Poshmark for pool gear. `prototype/index.html` is a working prototype of every rule below. It has no server: data is saved in the browser, and listings, sellers, shops, and replies are samples.
+
+## Decided
+- **Categories:** cues, shafts, cases, tips, chalk, gloves, extensions, accessories.
+- **Review:** a team member approves every listing before it goes live.
+- **Selling fee:** 10% of the first $2,000, then 6% of the part above it. Paid by the seller.
+- **Shipping, regular sales:** $7.99 flat under $200, paid by the buyer. At $200 and up, the seller sets the charge and must insure.
+
+### BX Escrow
+- Mainly for the buyer, added at checkout. Sellers can request it too.
+- $200 flat, never refunded. Covers hands-on inspection, video for the buyer, repackaging, and insured shipping out (charged separately).
+- The seller pays shipping to BilliardXchange. The buyer pays insured shipping from BilliardXchange.
+- It is not authentication of any kind.
+- Clean inspection: the sale is final and the item ships. The buyer cannot decline.
+- Undisclosed issue: the buyer can keep it, negotiate a lower price, or decline. If declined, the seller pays return shipping.
+- Allowed differences: weight 0.1 oz, length 1/8 inch, tip diameter 0.1 mm.
+
+### Cue descriptions
+- Joint protectors yes/no, number of shafts.
+- Butt: weight, length, rolls straight, scratches, dents.
+- Butt materials: forearm wood (up to two), veneer colors, handle wood or wrap type, inlay materials.
+- Joint: joint material, pin type, pin material.
+- Each shaft: weight, length, tip diameter, tip type, ferrule material, rolls straight, scratches, dents.
+- If a piece does not roll straight: is it just joint lift? For shafts, if not, is it just tip lift?
+- A photo of every disclosed flaw. A roll video of each piece. An optional 30-second item video.
+- Ivory cannot be listed. "Natural material" is for parts nobody can identify. The seller states that, to their knowledge, no part is ivory.
+
+### Repairs
+- Every job is quoted for the type of cue and the repair, by a vetted shop.
+- The customer sees one price. BilliardXchange's cut is paid by the shop.
+
+## Assumed in the prototype, not confirmed
+- When the seller requests escrow, the seller pays the $200.
+- The 10%/6% selling fee also applies to escrow sales.
+- Buyers can add escrow at $200 and up.
+- Roll videos are required at $200 and up, optional below.
+- Buyers have 3 days after delivery to report a problem. On escrow orders, only shipping damage, wrong item, or a mismatch with the inspection report.
+- Repair cut starts at 15%. Escrow shipping shows a $30 placeholder; use live carrier rates on the real site.
+
+## Build order
+1. Accounts, guided sell form, photo and video uploads, search, seller pages
+2. Review desk: listing approval and escrow inspection
+3. Offers, questions, repair requests
+4. Payments, shipping, escrow, after legal advice
+
+## Open before launch
+- Legal: holding buyers' money, the word "escrow," seller terms, ivory found during an inspection
+- Name: web address and trademark
+- Seller card on file, for return shipping
+- Which materials count as wrong when the team cannot be sure
