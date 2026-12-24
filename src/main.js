@@ -1,6 +1,6 @@
 import './style.css'; import './site.css';
 import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory } from './rules.js';
-import { ball, HERO } from './art.js';
+import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { cover, card, details, flaws, videos, photos, condText, needsRoll, shipping, heart } from './views.js';
 import * as sell from './sell.js';
@@ -44,10 +44,10 @@ const V = {
   async home() {
     document.title = 'BilliardXchange'; const f = filters;
     main.innerHTML = `<section class="hero"><div class="w"><div class="txt"><h1>Pool gear you can trust before it ships</h1><p>Every listing is checked by a person, with a close-up of every flaw and a video of cues rolling.</p><form id="sf"><input id="q" type="search" aria-label="Search listings" placeholder="Cue, maker, joint, or tip" value="${esc(f.q)}"><button class="go">Search</button></form></div></div>${HERO}</section>
-<section class="w sec" id="shop"><div class="chips"><button data-act="cat" data-c="">All</button>${Object.keys(CATS).map(c => `<button data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
+<section class="w sec" id="shop"><div class="chips" role="group" aria-label="Category"><button data-act="cat" data-c="">All</button>${Object.keys(CATS).map(c => `<button data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
 <div class="bar three"><label>Condition<select id="b-cond" data-b="cond">${opts([['', 'Any'], ...Object.keys(COND).map(c => [c, c])], f.cond)}</select></label><label>Price<select id="b-max" data-b="max">${opts([['', 'Any'], [100, 'Under $100'], [250, 'Under $250'], [500, 'Under $500'], [1500, 'Under $1,500'], [5000, 'Under $5,000']], f.max)}</select></label><label>Sort by<select id="b-sort" data-b="sort">${opts([['new', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']], f.sort)}</select></label></div>
 <h2 id="count" role="status"></h2><div class="grid" id="grid"></div><div><button id="more" data-act="more" hidden>Show more</button></div></section>
-<section class="how"><div class="w sec"><h2>What makes a listing here different</h2><div class="steps">${[[1, 'Real measurements', 'Weight, length, tip size, and materials for the butt and every shaft.'], [3, 'Every flaw shown', 'Each scratch, dent, and repair needs its own photo.'], [6, 'Roll videos', 'Cues and shafts at $200 and up come with a video of each piece rolling.'], [8, 'Checked by a person', 'Our team reviews every listing before you see it.']].map(([n, h, p]) => `<div><svg viewBox="0 0 60 60" aria-hidden="true">${ball(26, 26, n, 24)}</svg><h3>${h}</h3><p>${p}</p></div>`).join('')}</div></div></section>`;
+<section class="how"><div class="w sec"><h2>What makes a listing here different</h2><div class="steps">${[['measure', 'Real measurements', 'Weight, length, tip size, and materials for the butt and every shaft.'], ['flaw', 'Every flaw shown', 'Each scratch, dent, and repair needs its own photo.'], ['roll', 'Roll videos', 'Cues and shafts at $200 and up come with a video of each piece rolling.'], ['check', 'Checked by a person', 'Our team reviews every listing before you see it.']].map(([n, h, p]) => `<div>${ICONS[n]}<h3>${h}</h3><p>${p}</p></div>`).join('')}</div></div></section>`;
     await grid();
   },
   async listing(id, ok) {
