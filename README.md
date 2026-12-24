@@ -7,7 +7,7 @@ A marketplace like Poshmark for pool gear. `prototype/index.html` is a working p
 - `supabase/migrations`: the real database, covering accounts, listings, photos and videos, and review
 - `supabase/tests/run.sh`: checks the rules in a throwaway local Postgres
 
-Hosting: the website on GoDaddy; accounts, database, and files on Supabase. Sign-in: email and Google.
+Domain: registered at GoDaddy. Website host: not chosen yet. Accounts, database, and files: Supabase. Sign-in: email and Google.
 
 ## Decided
 - **Categories:** cues, shafts, cases, tips, chalk, gloves, extensions, accessories.
