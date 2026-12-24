@@ -50,7 +50,7 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - When the seller requests escrow, the seller pays the $200.
 - The 10%/6% selling fee also applies to escrow sales.
 - Buyers can add escrow at $200 and up.
-- Buyers have 3 days after delivery to report a problem. On escrow orders, only shipping damage, wrong item, or a mismatch with the inspection report.
+- Payment is held until the buyer approves the item. Buyers have 3 days after delivery to approve it or report a problem. If they do neither, the seller is paid after 3 days. On escrow orders, only shipping damage, wrong item, or a mismatch with the inspection report.
 - Repair cut starts at 15%. Escrow shipping shows a $30 placeholder; use live carrier rates on the real site.
 
 ## Build order
