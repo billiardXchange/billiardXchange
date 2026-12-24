@@ -1,7 +1,8 @@
 // Removes location and other hidden data from MP4 and MOV files without re-encoding them.
 // These files are nested boxes. Anything that is not needed to play picture and sound is blanked
 // where it sits, so nothing else in the file moves.
-const TOP = ['ftyp', 'moov', 'mdat', 'wide'], MOOV = ['mvhd', 'trak', 'iods'], TRAK = ['tkhd', 'edts', 'mdia', 'tapt'];
+// Phones often save video in pieces: each "moof" is the index for the picture and sound data after it.
+const TOP = ['ftyp', 'styp', 'moov', 'mdat', 'wide', 'sidx', 'moof', 'mfra'], MOOV = ['mvhd', 'trak', 'iods', 'mvex'], TRAF = ['tfhd', 'tfdt', 'trun', 'sdtp', 'sbgp', 'sgpd', 'subs'], TRAK = ['tkhd', 'edts', 'mdia', 'tapt'];
 const bad = () => new Error('That video could not be read. Try exporting it as an MP4 file.');
 
 export function cleanVideo(buffer) {
@@ -37,19 +38,46 @@ export function cleanVideo(buffer) {
     if (sample < count) throw bad();
   };
 
+  // The same for video saved in pieces. Keeps picture and sound, and blanks the data of every other track.
+  const cleanPiece = (moof, keep, sizes) => {
+    let end = moof.at; // where the next track's data starts when the file does not say
+    for (const t of inside(moof)) {
+      if (t.type === 'mfhd') continue;
+      if (t.type !== 'traf') { blank(t); continue; }
+      const parts = inside(t), h = one(parts, 'tfhd'), id = v.getUint32(h.body + 4), fl = v.getUint32(h.body) & 0xffffff;
+      let o = h.body + 8, base = fl & 0x20000 ? moof.at : end, size = sizes.get(id);
+      if (fl & 1) { base = Number(v.getBigUint64(o)); o += 8; }
+      if (fl & 2) o += 4; if (fl & 8) o += 4; if (fl & 16) size = v.getUint32(o);
+      let p = base;
+      for (const r of parts.filter(b => b.type === 'trun')) {
+        const rf = v.getUint32(r.body) & 0xffffff, n = v.getUint32(r.body + 4); let q = r.body + 8, total = 0;
+        if (rf & 1) { p = base + v.getInt32(q); q += 4; } if (rf & 4) q += 4;
+        const step = [0x100, 0x200, 0x400, 0x800].filter(b => rf & b).length * 4;
+        if (rf & 0x200) for (let i = 0; i < n; i++) total += v.getUint32(q + i * step + (rf & 0x100 ? 4 : 0)); else { if (size === undefined) throw bad(); total = n * size; }
+        if (p < 0 || p + total > u.length) throw bad();
+        if (!keep.has(id)) u.fill(0, p, p + total); p += total;
+      }
+      end = p; if (!keep.has(id)) blank(t); else for (const x of parts) if (!TRAF.includes(x.type)) blank(x);
+    }
+  };
+
   try {
     const top = boxes(0, u.length, true), moov = one(top, 'moov');
     if (!moov || !one(top, 'mdat')) throw bad();
-    let video = 0;
+    let video = 0; const keep = new Set(), sizes = new Map();
     for (const b of inside(moov)) {
       if (!MOOV.includes(b.type)) { blank(b); continue; }
       if (b.type !== 'trak') continue;
       const parts = inside(b), mdia = one(parts, 'mdia'); if (!mdia) throw bad();
       const m = inside(mdia), kind = name(one(m, 'hdlr').body + 8);
-      if (kind === 'vide' || kind === 'soun') { if (kind === 'vide') video++; for (const x of parts) if (!TRAK.includes(x.type)) blank(x); }
+      if (kind === 'vide' || kind === 'soun') { if (kind === 'vide') video++; const h = one(parts, 'tkhd'); keep.add(v.getUint32(h.body + (u[h.body] ? 20 : 12))); for (const x of parts) if (!TRAK.includes(x.type)) blank(x); }
       else { blankSamples(one(inside(one(m, 'minf')), 'stbl')); blank(b); }
     }
     if (!video) throw bad();
+    for (const b of inside(moov)) if (b.type === 'mvex') for (const x of inside(b)) {
+      if (x.type === 'trex') { const id = v.getUint32(x.body + 4); sizes.set(id, v.getUint32(x.body + 16)); if (!keep.has(id)) blank(x); } else if (x.type !== 'mehd') blank(x);
+    }
+    for (const b of top) if (b.type === 'moof') cleanPiece(b, keep, sizes);
     for (const b of top) if (!TOP.includes(b.type)) blank(b);
     return top.tail ? u.subarray(0, top.tail) : u;
   } catch { throw bad(); } // never upload a file that could not be checked

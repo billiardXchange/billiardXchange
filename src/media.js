@@ -14,6 +14,7 @@ const cleanPhoto = file => new Promise((ok, no) => {
   im.src = u;
 });
 const videoLength = file => new Promise((ok, no) => {
+  setTimeout(() => no(new Error('That video took too long to open. Please try again.')), 20000);
   const u = URL.createObjectURL(file), v = document.createElement('video'); v.preload = 'metadata';
   const done = () => { if (isFinite(v.duration)) { URL.revokeObjectURL(u); ok(v.duration); } };
   v.onloadedmetadata = () => isFinite(v.duration) ? done() : (v.currentTime = 1e9); v.ondurationchange = done;
@@ -29,6 +30,8 @@ export async function addMedia(listing, uid, kind, slot, file) {
     if (seconds > WINDOW.VIDEO_MAX + .5) throw new Error(`That video is ${Math.round(seconds)} seconds. Trim it to ${WINDOW.VIDEO_MAX} seconds or less.`);
     seconds = Math.max(.1, Math.round(seconds * 10) / 10);
     body = new Blob([cleanVideo(await file.arrayBuffer())], { type: file.type });
+    // Never save a video that stopped playing after its hidden data was removed.
+    const after = await videoLength(body).catch(() => 0); if (Math.abs(after - seconds) > 1) throw new Error('That video could not be prepared. Try trimming it a little in your Photos app, then add it again.');
   } else body = await cleanPhoto(file);
   const path = `${uid}/${listing.id}/${crypto.randomUUID()}.${TYPES[body.type]}`;
   await run(db.storage.from('listing-media').upload(path, body, { contentType: body.type, cacheControl: '31536000' }));
