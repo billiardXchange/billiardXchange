@@ -3,10 +3,12 @@ import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory } from './rules.
 import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { cover, card, details, flaws, videos, photos, condText, needsRoll, shipping, heart } from './views.js';
+import { spec, drawer, change, drop, filterBar } from './filters.js';
 import * as sell from './sell.js';
 
-const main = $('#main'), dlg = $('#dlg');
+const main = $('#main'), dlg = $('#dlg'), flt = $('#flt');
 let user = null, me = null, staff = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', sort: 'new' };
+let specs = {}; // picked cue and shaft details
 const PAGE = 24, STATUS = { draft: 'Draft', pending: 'In review', fixes: 'Needs changes', live: 'Live', removed: 'Removed', sold: 'Sold' };
 
 const go = path => { history.pushState({}, '', path); route(); scrollTo(0, 0); };
@@ -23,7 +25,8 @@ function nav() {
 }
 
 const query = (from = 0) => {
-  const f = filters; let q = db.from('listings').select(LISTING, { count: 'exact' }).eq('status', 'live');
+  const f = filters, s = ['Cues', 'Shafts'].includes(f.c) ? spec(f.c, specs) : {}, picked = Object.keys(s).length;
+  let q = (picked ? db.rpc('find_cues', { f: s }, { count: 'exact' }).select(LISTING) : db.from('listings').select(LISTING, { count: 'exact' })).eq('status', 'live');
   if (f.c) q = q.eq('category', f.c); if (f.cond) q = q.eq('condition', f.cond); if (f.max) q = q.lte('price_cents', f.max * 100);
   if (f.q.trim()) q = q.textSearch('search', f.q.trim(), { type: 'websearch', config: 'english' });
   q = f.sort === 'low' ? q.order('price_cents') : f.sort === 'high' ? q.order('price_cents', { ascending: false }) : q.order('live_at', { ascending: false });
@@ -31,11 +34,13 @@ const query = (from = 0) => {
 };
 let gridTurn = 0;
 async function grid(more) {
+  $('#spec').innerHTML = filterBar(filters.c, specs);
   const my = ++gridTurn, g = $('#grid'), { data, error, count } = await query(more ? g.children.length : 0);
   if (my !== gridTurn || !g.isConnected) return; if (error) throw error;
   const h = data.map(r => card(shape(r), saved)).join(''); if (more) g.insertAdjacentHTML('beforeend', h); else g.innerHTML = h;
-  const any = filters.q || filters.c || filters.cond || filters.max;
-  if (!count) g.innerHTML = `<div class="full"><h3>${any ? 'Nothing matches yet' : 'The first listings are on their way'}</h3><p>${any ? 'Try a wider price range or another category.' : 'Have a cue to sell? Yours could be the first one here.'}</p><br>${any ? '<button data-act="clear">Clear filters</button>' : '<a class="btn go" href="/sell">List an item</a>'}</div>`;
+  if (flt.open) $('#flt-n').textContent = `Show ${count} ${count === 1 ? 'item' : 'items'}`;
+  const any = $('#spec .ftag') || filters.q || filters.c || filters.cond || filters.max;
+  if (!count) g.innerHTML = `<div class="full"><h3>${any ? 'Nothing matches yet' : 'The first listings are on their way'}</h3><p>${any ? 'Try removing a filter or widening a range.' : 'Have a cue to sell? Yours could be the first one here.'}</p><br>${any ? '<button data-act="clear">Clear filters</button>' : '<a class="btn go" href="/sell">List an item</a>'}</div>`;
   $('#count').textContent = count ? `${count} ${count === 1 ? 'item' : 'items'}` : ''; $('#more').hidden = g.children.length >= count;
   document.querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === filters.c));
 }
@@ -46,7 +51,7 @@ const V = {
     main.innerHTML = `<section class="hero"><div class="w"><div class="txt"><h1>Pool gear you can trust before it ships</h1><p>Every listing is checked by a person, with a close-up of every flaw and a video of cues rolling.</p><form id="sf"><input id="q" type="search" aria-label="Search listings" placeholder="Cue, maker, joint, or tip" value="${esc(f.q)}"><button class="go">Search</button></form></div></div>${HERO}</section>
 <section class="w sec" id="shop"><div class="chips" role="group" aria-label="Category"><button data-act="cat" data-c="">All</button>${Object.keys(CATS).map(c => `<button data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
 <div class="bar three"><label>Condition<select id="b-cond" data-b="cond">${opts([['', 'Any'], ...Object.keys(COND).map(c => [c, c])], f.cond)}</select></label><label>Price<select id="b-max" data-b="max">${opts([['', 'Any'], [100, 'Under $100'], [250, 'Under $250'], [500, 'Under $500'], [1500, 'Under $1,500'], [5000, 'Under $5,000']], f.max)}</select></label><label>Sort by<select id="b-sort" data-b="sort">${opts([['new', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']], f.sort)}</select></label></div>
-<h2 id="count" role="status"></h2><div class="grid" id="grid"></div><div><button id="more" data-act="more" hidden>Show more</button></div></section>
+<div id="spec"></div><h2 id="count" role="status"></h2><div class="grid" id="grid"></div><div><button id="more" data-act="more" hidden>Show more</button></div></section>
 <section class="how"><div class="w sec"><h2>What makes a listing here different</h2><div class="steps">${[['measure', 'Real measurements', 'Weight, length, tip size, and materials for the butt and every shaft.'], ['flaw', 'Every flaw shown', 'Each scratch, dent, and repair needs its own photo.'], ['roll', 'Roll videos', 'Cues and shafts at $200 and up come with a video of each piece rolling.'], ['check', 'Checked by a person', 'Our team reviews every listing before you see it.']].map(([n, h, p]) => `<div>${ICONS[n]}<h3>${h}</h3><p>${p}</p></div>`).join('')}</div></div></section>`;
     await grid();
   },
@@ -110,8 +115,12 @@ const setStatus = (id, status, more = {}) => run(db.from('listings').update({ st
 
 const A = {
   close: () => dlg.close(), retry: route, more: () => grid(true),
-  clear() { filters = { q: '', c: '', cond: '', max: '', sort: 'new' }; route(); },
+  clear() { specs = {}; filters = { q: '', c: '', cond: '', max: '', sort: 'new' }; route(); },
   cat(b) { filters.c = b.dataset.c; return grid(); },
+  fopen(b) { filters.c = b.dataset.c; flt.innerHTML = drawer(filters.c, specs); flt.showModal(); return grid(); },
+  fclose: () => flt.close(),
+  fclear() { specs = {}; if (flt.open) flt.innerHTML = drawer(filters.c, specs); return grid(); },
+  untag(b) { drop(specs, b.dataset.k, b.dataset.v); return grid(); },
   shot(b) { $('#big').innerHTML = `<img src="${esc(b.dataset.url)}" alt="${esc(b.dataset.lb)}">`; $('#cap').textContent = b.dataset.lb; document.querySelectorAll('.thumbs button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   zoom(b) { dlg.innerHTML = `<div class="stack"><h2 id="dt">${esc(b.dataset.lb)}</h2><img src="${esc(b.dataset.url)}" alt="${esc(b.dataset.lb)}"><button data-act="close">Close</button></div>`; dlg.showModal(); },
   async save(b) {
@@ -145,6 +154,9 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => { e.preventDefault(); const f = F[e.target.id]; if (!f) return; const b = e.target.querySelector('button.go'); b.disabled = true; guard(f).finally(() => b.disabled = false); });
 main.addEventListener('input', e => { const t = e.target; if (t.dataset.b) { filters[t.dataset.b] = t.value; guard(() => grid()); } else if (t.type !== 'file') sell.onInput(t); });
 main.addEventListener('change', e => { if (e.target.type === 'file') sell.onFile(e.target); });
+let typing;
+flt.addEventListener('input', e => { change(filters.c, specs, e.target); clearTimeout(typing); typing = setTimeout(() => guard(() => grid()), 250); });
+flt.addEventListener('click', e => { if (e.target === flt) flt.close(); });
 addEventListener('popstate', () => guard(async () => { if (sell.unsaved()) await sell.flush(); route(); }));
 addEventListener('beforeunload', e => { if (sell.unsaved()) e.preventDefault(); });
 

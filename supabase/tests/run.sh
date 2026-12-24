@@ -11,3 +11,4 @@ db() { psql -h "$dir" -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 db -f tests/stub.sql
 for f in migrations/*.sql; do db -f "$f"; done
 db -At -f tests/rules.sql 2>&1 | sed -E 's/^psql:[^ ]+ NOTICE: +//' | grep -v '^$'
+node ../tests/filters.mjs "$dir"
