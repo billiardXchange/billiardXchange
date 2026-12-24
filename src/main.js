@@ -1,0 +1,154 @@
+import './style.css'; import './site.css';
+import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory } from './rules.js';
+import { ball, HERO } from './art.js';
+import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
+import { cover, card, details, flaws, videos, photos, condText, needsRoll, shipping, heart } from './views.js';
+import * as sell from './sell.js';
+
+const main = $('#main'), dlg = $('#dlg');
+let user = null, me = null, staff = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', sort: 'new' };
+const PAGE = 24, STATUS = { draft: 'Draft', pending: 'In review', fixes: 'Needs changes', live: 'Live', removed: 'Removed', sold: 'Sold' };
+
+const go = path => { history.pushState({}, '', path); route(); scrollTo(0, 0); };
+const page = (t, h) => { document.title = t ? `${t} | BilliardXchange` : 'BilliardXchange'; main.innerHTML = `<div class="w sec">${h}</div>`; };
+const signIn = () => { sessionStorage.setItem('next', location.pathname); go('/signin'); };
+
+async function whoAmI(session) {
+  user = session?.user || null; me = null; staff = false; saved = new Set();
+  if (user) [me, staff, saved] = await Promise.all([run(db.from('profiles').select().eq('id', user.id).maybeSingle()), run(db.rpc('is_staff')), run(db.from('saves').select('listing_id')).then(a => new Set(a.map(x => x.listing_id)))]);
+}
+function nav() {
+  const a = [['/', 'Browse'], ['/sell', 'Sell'], ...(user ? [['/account', 'My locker']] : [['/signin', 'Sign in']]), ...(staff ? [['/review', 'Review desk']] : [])];
+  $('#nav').innerHTML = a.map(([h, t]) => `<a href="${h}" ${location.pathname === h ? 'aria-current="page"' : ''}>${t}</a>`).join('');
+}
+
+const query = (from = 0) => {
+  const f = filters; let q = db.from('listings').select(LISTING, { count: 'exact' }).eq('status', 'live');
+  if (f.c) q = q.eq('category', f.c); if (f.cond) q = q.eq('condition', f.cond); if (f.max) q = q.lte('price_cents', f.max * 100);
+  if (f.q.trim()) q = q.textSearch('search', f.q.trim(), { type: 'websearch', config: 'english' });
+  q = f.sort === 'low' ? q.order('price_cents') : f.sort === 'high' ? q.order('price_cents', { ascending: false }) : q.order('live_at', { ascending: false });
+  return q.order('id', { ascending: false }).range(from, from + PAGE - 1);
+};
+let gridTurn = 0;
+async function grid(more) {
+  const my = ++gridTurn, g = $('#grid'), { data, error, count } = await query(more ? g.children.length : 0);
+  if (my !== gridTurn || !g.isConnected) return; if (error) throw error;
+  const h = data.map(r => card(shape(r), saved)).join(''); if (more) g.insertAdjacentHTML('beforeend', h); else g.innerHTML = h;
+  const any = filters.q || filters.c || filters.cond || filters.max;
+  if (!count) g.innerHTML = `<div class="full"><h3>${any ? 'Nothing matches yet' : 'The first listings are on their way'}</h3><p>${any ? 'Try a wider price range or another category.' : 'Have a cue to sell? Yours could be the first one here.'}</p><br>${any ? '<button data-act="clear">Clear filters</button>' : '<a class="btn go" href="/sell">List an item</a>'}</div>`;
+  $('#count').textContent = count ? `${count} ${count === 1 ? 'item' : 'items'}` : ''; $('#more').hidden = g.children.length >= count;
+  document.querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === filters.c));
+}
+
+const V = {
+  async home() {
+    document.title = 'BilliardXchange'; const f = filters;
+    main.innerHTML = `<section class="hero"><div class="w"><div class="txt"><h1>Pool gear you can trust before it ships</h1><p>Every listing is checked by a person, with a close-up of every flaw and a video of cues rolling.</p><form id="sf"><input id="q" type="search" aria-label="Search listings" placeholder="Cue, maker, joint, or tip" value="${esc(f.q)}"><button class="go">Search</button></form></div></div>${HERO}</section>
+<section class="w sec" id="shop"><div class="chips"><button data-act="cat" data-c="">All</button>${Object.keys(CATS).map(c => `<button data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
+<div class="bar three"><label>Condition<select id="b-cond" data-b="cond">${opts([['', 'Any'], ...Object.keys(COND).map(c => [c, c])], f.cond)}</select></label><label>Price<select id="b-max" data-b="max">${opts([['', 'Any'], [100, 'Under $100'], [250, 'Under $250'], [500, 'Under $500'], [1500, 'Under $1,500'], [5000, 'Under $5,000']], f.max)}</select></label><label>Sort by<select id="b-sort" data-b="sort">${opts([['new', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']], f.sort)}</select></label></div>
+<h2 id="count" role="status"></h2><div class="grid" id="grid"></div><div><button id="more" data-act="more" hidden>Show more</button></div></section>
+<section class="how"><div class="w sec"><h2>What makes a listing here different</h2><div class="steps">${[[1, 'Real measurements', 'Weight, length, tip size, and materials for the butt and every shaft.'], [3, 'Every flaw shown', 'Each scratch, dent, and repair needs its own photo.'], [6, 'Roll videos', 'Cues and shafts at $200 and up come with a video of each piece rolling.'], [8, 'Checked by a person', 'Our team reviews every listing before you see it.']].map(([n, h, p]) => `<div><svg viewBox="0 0 60 60" aria-hidden="true">${ball(26, 26, n, 24)}</svg><h3>${h}</h3><p>${p}</p></div>`).join('')}</div></div></section>`;
+    await grid();
+  },
+  async listing(id, ok) {
+    const r = /^\d{1,15}$/.test(id) && await run(db.from('listings').select(LISTING).eq('id', id).maybeSingle()); if (!ok()) return;
+    if (!r) return page('Not found', '<h1>That listing is not available</h1><p>It may have sold or been taken down.</p><a href="/">Browse gear</a>');
+    const l = shape(r), ph = photos(l), mine = user?.id === r.seller_id, vs = videos(l);
+    page(l.t, `<a href="/">Back to all gear</a><div class="two"><div class="stack"><div class="pic" id="big">${cover(l)}</div><div class="thumbs">${ph.map((p, i) => `<button data-act="shot" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-pressed="${!i}" aria-label="${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button>`).join('')}</div><p class="mute" id="cap">${esc(ph[0]?.t)}</p>${vs ? `<h2>Videos</h2>${vs}` : ''}<h2>Details</h2>${details(l)}<p class="pre">${esc(l.d)}</p></div>
+<div class="stack stick"><div class="row"><span class="tag">${esc(l.cond)}</span><span class="mute">${condText(l)}</span></div><h1 class="lt">${esc(l.t)}</h1><div><span class="price big">${usd(l.p)}</span> <span class="mute">plus ${shipping(l)}</span></div>
+${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold' ? '' : ' Only the seller and our team can see this.'}</p>`}${mine && r.status !== 'sold' ? `<a class="btn" href="/sell/${l.id}">Edit listing</a>` : r.status === 'live' ? `<div class="box"><b>Buying opens soon</b><p>Save this item and check back. Checkout is not open yet.</p><div><button class="go" data-act="save" data-id="${l.id}" data-word="1" aria-pressed="${saved.has(l.id)}">${saved.has(l.id) ? 'Saved' : 'Save item'}</button></div></div>` : ''}
+<div class="box"><h3>Disclosed flaws</h3>${flaws(l)}</div><div><h3><a href="/seller/${esc(l.seller.handle)}">${esc(l.seller.display_name)}</a></h3><span class="mute">@${esc(l.seller.handle)}${l.seller.location ? ', ' + esc(l.seller.location) : ''}</span></div></div></div>`);
+  },
+  async seller(handle, ok) {
+    const p = await run(db.from('profiles').select().eq('handle', handle).maybeSingle()); if (!ok()) return;
+    if (!p) return page('Not found', '<h1>Seller not found</h1><a href="/">Browse gear</a>');
+    const [ls, fol] = await Promise.all([run(db.from('listings').select(LISTING).eq('seller_id', p.id).eq('status', 'live').order('live_at', { ascending: false }).limit(100)), user && user.id !== p.id ? run(db.from('follows').select().eq('seller_id', p.id)) : []]); if (!ok()) return;
+    page(p.display_name, `<div class="row sp"><div class="stack" style="gap:8px"><h1>${esc(p.display_name)}</h1><span class="mute">@${esc(p.handle)}${p.location ? ', ' + esc(p.location) : ''}</span>${p.bio ? `<p class="pre">${esc(p.bio)}</p>` : ''}</div>${user?.id === p.id ? '<a class="btn" href="/account">Edit profile</a>' : `<button data-act="follow" data-id="${p.id}" aria-pressed="${!!fol.length}">${fol.length ? 'Following' : 'Follow'}</button>`}</div><h2>${ls.length} for sale</h2><div class="grid">${ls.map(r => card(shape(r), saved)).join('')}</div>`);
+  },
+  async sell(id, ok) {
+    if (!user) return signIn();
+    document.title = 'Sell | BilliardXchange'; if (!id) return sell.pickCategory(main);
+    await sell.edit(main, id, user); if (!ok()) return;
+  },
+  async account(_, ok) {
+    if (!user) return signIn();
+    const [mine, sv] = await Promise.all([run(db.from('listings').select(LISTING).eq('seller_id', user.id).order('updated_at', { ascending: false })), saved.size ? run(db.from('listings').select(LISTING).in('id', [...saved]).eq('status', 'live')) : []]); if (!ok()) return;
+    page('My locker', `<div class="row sp"><h1>My locker</h1><button data-act="signout">Sign out</button></div>
+<div><div class="row sp" style="margin-bottom:16px"><h2>Selling</h2><a class="btn go" href="/sell">List an item</a></div>${mine.map(shape).map(l => `<div class="item"><div class="pic">${cover(l)}</div><div><h3>${l.t ? `<a href="/listing/${l.id}">${esc(l.t)}</a>` : `Untitled ${l.c.toLowerCase()} listing`}</h3><div class="row"><span class="tag ${l.status === 'fixes' ? 'warn' : ''}">${STATUS[l.status]}</span>${l.p ? `<span>${usd(l.p)}</span>` : ''}</div>${l.status === 'fixes' ? `<p>Reviewer: ${esc(l.row.reviewer_note)}</p>` : ''}${l.status === 'sold' ? '' : `<div class="row"><a class="btn" href="/sell/${l.id}">${l.status === 'draft' ? 'Finish listing' : 'Edit'}</a>${l.status === 'removed' ? '' : `<button data-act="remove" data-id="${l.id}">Remove</button>`}</div>`}</div></div>`).join('') || '<p>You have not listed anything yet.</p>'}</div>
+<div><h2 style="margin-bottom:16px">Saved</h2><div class="grid">${sv.map(r => card(shape(r), saved)).join('') || '<p class="full">Tap the heart on an item to save it here.</p>'}</div></div>
+<form id="pf" class="stack narrow"><h2>Public profile</h2><p class="mute">Anyone can see this. Leave out your address and phone number.</p><label>Display name<input id="p-name" required maxlength="40" value="${esc(me.display_name)}"></label><label>Handle<input id="p-handle" required pattern="[a-z0-9_]{3,24}" title="3 to 24 lowercase letters, numbers, or underscores" autocapitalize="none" value="${esc(me.handle)}"></label><label>City and state<input id="p-loc" maxlength="60" value="${esc(me.location)}"></label><label>About you<textarea id="p-bio" maxlength="500">${esc(me.bio)}</textarea></label><div><button class="go">Save profile</button></div></form>`);
+  },
+  async review(_, ok) {
+    if (!user) return signIn(); if (!staff) return page('Not found', '<h1>Page not found</h1><a href="/">Browse gear</a>');
+    const q = (await run(db.from('listings').select(LISTING).eq('status', 'pending').order('updated_at').limit(30))).map(shape); if (!ok()) return;
+    page('Review desk', `<h1>Review desk</h1><h2>${q.length === 30 ? 'Next 30' : q.length} waiting for review</h2>${q.map(l => {
+      const fl = [...odd(l)]; if (nat(l)) fl.push('Natural material is listed. We do not identify it. The seller stated that, to their knowledge, it is not ivory.');
+      if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
+      if (l.row.seller_pays_escrow) fl.push('The seller is paying for BX Escrow.'); const own = l.row.seller_id === user.id;
+      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, plus ${shipping(l)}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${own ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button><button data-act="fix" data-id="${l.id}">Ask for changes</button></div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
+  },
+  signin() {
+    if (user) return go('/account');
+    const up = location.hash === '#new';
+    page(up ? 'Create account' : 'Sign in', `<form id="${up ? 'signup' : 'signinf'}" class="stack narrow"><h1>${up ? 'Create your account' : 'Sign in'}</h1><label>Email<input id="a-email" type="email" autocomplete="email" required></label><label>Password<input id="a-pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="${up ? 10 : 1}" required>${up ? '<span class="mute" style="font-weight:400">At least 10 characters</span>' : ''}</label><p id="a-err" class="flaw" role="alert"></p><button class="go">${up ? 'Create account' : 'Sign in'}</button><div class="row sp"><a href="/signin${up ? '' : '#new'}">${up ? 'I already have an account' : 'Create an account'}</a>${up ? '' : '<button type="button" class="link" data-act="forgot">Forgot your password?</button>'}</div></form>`);
+  },
+  reset() {
+    if (!user) return page('Reset password', '<h1>This link has expired</h1><p>Go to the sign-in page and ask for a new one.</p><a href="/signin">Sign in</a>');
+    page('New password', '<form id="newpass" class="stack narrow"><h1>Choose a new password</h1><label>New password<input id="a-pass" type="password" autocomplete="new-password" minlength="10" required><span class="mute" style="font-weight:400">At least 10 characters</span></label><button class="go">Save password</button></form>');
+  }
+};
+async function route() {
+  const my = ++turn, ok = () => my === turn, [, a, b] = location.pathname.split('/'), name = a || 'home';
+  nav();
+  if (name !== 'home' && name !== 'signin') main.innerHTML = '<div class="w sec"><p class="mute">Loading...</p></div>';
+  try { if (Object.hasOwn(V, name) && !(name === 'home' && a)) await V[name](b && decodeURIComponent(b), ok); else page('Not found', '<h1>Page not found</h1><a href="/">Browse gear</a>'); }
+  catch (e) { console.error(e); if (ok()) page('Problem', `<h1>Something went wrong</h1><p>${esc(friendly(e))}</p><div><button data-act="retry">Try again</button></div>`); }
+}
+const ask = (h, body, btn, fn) => { dlg.innerHTML = `<form><h2 id="dt">${h}</h2>${body}<div class="row"><button class="go">${btn}</button><button type="button" data-act="close">Cancel</button></div></form>`;
+  dlg.querySelector('form').onsubmit = async e => { e.preventDefault(); e.stopPropagation(); try { await fn(); dlg.close(); } catch (x) { toast(friendly(x)); } }; dlg.showModal(); };
+const setStatus = (id, status, more = {}) => run(db.from('listings').update({ status, ...more }).eq('id', id).select('id').single());
+
+const A = {
+  close: () => dlg.close(), retry: route, more: () => grid(true),
+  clear() { filters = { q: '', c: '', cond: '', max: '', sort: 'new' }; route(); },
+  cat(b) { filters.c = b.dataset.c; return grid(); },
+  shot(b) { $('#big').innerHTML = `<img src="${esc(b.dataset.url)}" alt="${esc(b.dataset.lb)}">`; $('#cap').textContent = b.dataset.lb; document.querySelectorAll('.thumbs button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
+  zoom(b) { dlg.innerHTML = `<div class="stack"><h2 id="dt">${esc(b.dataset.lb)}</h2><img src="${esc(b.dataset.url)}" alt="${esc(b.dataset.lb)}"><button data-act="close">Close</button></div>`; dlg.showModal(); },
+  async save(b) {
+    if (!user) return signIn(); const id = +b.dataset.id, on = saved.has(id);
+    await run(on ? db.from('saves').delete().eq('listing_id', id) : db.from('saves').insert({ listing_id: id })); on ? saved.delete(id) : saved.add(id);
+    b.setAttribute('aria-pressed', !on); if (b.dataset.word) b.textContent = on ? 'Save item' : 'Saved'; if (location.pathname === '/account') return route();
+  },
+  async follow(b) { if (!user) return signIn(); const on = b.getAttribute('aria-pressed') === 'true', id = b.dataset.id; await run(on ? db.from('follows').delete().eq('seller_id', id) : db.from('follows').insert({ seller_id: id })); b.setAttribute('aria-pressed', !on); b.textContent = on ? 'Follow' : 'Following'; },
+  async newlisting(b) { const r = await run(db.from('listings').insert({ category: b.dataset.c, details: ['Cues', 'Shafts'].includes(b.dataset.c) ? { n: '1' } : {} }).select('id').single()); go('/sell/' + r.id); },
+  async todraft(b) { await setStatus(b.dataset.id, 'draft'); return route(); },
+  remove(b) { ask('Remove this listing?', '<p>It comes off the site. You can edit it and send it for review again later.</p>', 'Remove', async () => { await setStatus(b.dataset.id, 'removed'); route(); }); },
+  async approve(b) { await setStatus(b.dataset.id, 'live'); toast('Approved. The listing is live.'); return route(); },
+  fix(b) { ask('Ask for changes', '<label>What should the seller fix?<textarea id="note" required maxlength="1000"></textarea></label>', 'Send to seller', async () => { await setStatus(b.dataset.id, 'fixes', { reviewer_note: $('#note').value }); toast('Sent back to the seller.'); route(); }); },
+  async signout() { await db.auth.signOut(); await whoAmI(null); go('/'); },
+  forgot() { ask('Reset your password', `<label>Email<input id="r-email" type="email" required value="${esc($('#a-email').value)}"></label>`, 'Send link', async () => { await run(db.auth.resetPasswordForEmail($('#r-email').value, { redirectTo: location.origin + '/reset' })); toast('If that email has an account, a link is on its way.'); }); },
+  ...sell.actions, submit: b => sell.actions.submit(b, go)
+};
+const F = {
+  sf() { filters.q = $('#q').value; $('#shop').scrollIntoView(); return grid(); },
+  async signinf() { try { const d = await run(db.auth.signInWithPassword({ email: $('#a-email').value, password: $('#a-pass').value })); await whoAmI(d.session); go(sessionStorage.getItem('next') || '/account'); sessionStorage.removeItem('next'); } catch (e) { $('#a-err').textContent = friendly(e); } },
+  async signup() { const email = $('#a-email').value; try { const d = await run(db.auth.signUp({ email, password: $('#a-pass').value, options: { emailRedirectTo: location.origin + '/account' } })); if (d.session) { await whoAmI(d.session); return go('/account'); } page('Check your email', `<h1>Check your email</h1><p>We sent a link to ${esc(email)}. Open it to finish creating your account. If nothing arrives, look in your spam folder, or try signing in, because you may already have an account.</p>`); } catch (e) { $('#a-err').textContent = friendly(e); } },
+  async newpass() { await run(db.auth.updateUser({ password: $('#a-pass').value })); toast('Password saved.'); go('/account'); },
+  async pf() { try { me = await run(db.from('profiles').update({ display_name: $('#p-name').value.trim(), handle: $('#p-handle').value.trim(), location: $('#p-loc').value.trim() || null, bio: $('#p-bio').value.trim() || null }).eq('id', user.id).select().single()); toast('Profile saved.'); } catch (e) { toast(e.code === '23505' ? 'That handle is taken. Try another.' : friendly(e)); } }
+};
+const guard = async f => { try { await f(); } catch (e) { console.error(e); toast(friendly(e)); } };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (b) return guard(() => A[b.dataset.act](b));
+  const a = e.target.closest('a[href^="/"]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault(); guard(async () => { if (sell.unsaved()) await sell.flush(); go(a.getAttribute('href')); main.focus({ preventScroll: true }); });
+});
+document.addEventListener('submit', e => { e.preventDefault(); const f = F[e.target.id]; if (!f) return; const b = e.target.querySelector('button.go'); b.disabled = true; guard(f).finally(() => b.disabled = false); });
+main.addEventListener('input', e => { const t = e.target; if (t.dataset.b) { filters[t.dataset.b] = t.value; guard(() => grid()); } else if (t.type !== 'file') sell.onInput(t); });
+main.addEventListener('change', e => { if (e.target.type === 'file') sell.onFile(e.target); });
+addEventListener('popstate', () => guard(async () => { if (sell.unsaved()) await sell.flush(); route(); }));
+addEventListener('beforeunload', e => { if (sell.unsaved()) e.preventDefault(); });
+
+const { data: { session } } = await db.auth.getSession();
+try { await whoAmI(session); } catch (e) { console.error(e); }
+db.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') setTimeout(async () => { await whoAmI(s); go('/reset'); }); else if (ev === 'SIGNED_OUT' && user) setTimeout(async () => { await whoAmI(null); route(); }); });
+route();

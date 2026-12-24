@@ -4,10 +4,12 @@ A marketplace like Poshmark for pool gear. `prototype/index.html` is a working p
 
 ## What is here
 - `prototype/index.html`: the clickable prototype
+- `src`, `index.html`, `public`: the website (`npm install`, then `npm run dev`)
+- `tests/e2e/run.sh`: walks through the site as a seller, reviewer, and visitor on a local database
 - `supabase/migrations`: the real database, covering accounts, listings, photos and videos, and review
 - `supabase/tests/run.sh`: checks the rules in a throwaway local Postgres
 
-Domain: registered at GoDaddy. Website host: not chosen yet. Accounts, database, and files: Supabase. Sign-in: email and Google.
+Domain: registered at GoDaddy. Website host: Cloudflare (planned). Accounts, database, and files: Supabase. Sign-in: email and Google.
 
 ## Decided
 - **Categories:** cues, shafts, cases, tips, chalk, gloves, extensions, accessories.

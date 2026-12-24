@@ -1,0 +1,1 @@
+{"name":"billiardxchange","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","test:db":"supabase/tests/run.sh","test:site":"tests/e2e/run.sh"},"dependencies":{"@supabase/supabase-js":"^2.121.0"},"devDependencies":{"vite":"^8.4.5"}}
