@@ -245,7 +245,7 @@ const FILTERS = c => [
   ...(c === 'Cues' ? [{ t: 'Butt', f: [range('b.wt', 'Butt weight (oz)'), range('b.len', 'Butt length (in)'), { k: 'b.str', l: 'Butt straightness', o: STR }, only('b.scr', 'No scratches on the butt'), only('b.dent', 'No dents on the butt')] },
     { t: 'Woods, wrap, and inlays', f: [pick('w', 'Forearm wood', PICK.wood), pick('ven', 'Veneer colors', VEN), { k: 'ht', l: 'Handle', o: ['Wrap', 'Wood'] }, pick('wrap', 'Wrap type', PICK.wrap), pick('hw', 'Handle wood', PICK.wood), pick('inl', 'Inlays', PICK.inlay)] }] : []),
   { t: 'Joint and pin', f: [pick('jm', 'Joint material', PICK.joint), pick('pin', 'Pin type', PICK.pin), ...(c === 'Cues' ? [pick('pm', 'Pin material', PICK.pinM)] : [])] },
-  ...(c === 'Shafts' ? [{ t: 'Shaft and tip', h: 'For listings with more than one shaft, one of them has to match everything you pick here.', f: [pick('s.mat', 'Shaft material', PICK.shaft), size('s.dia', 'Tip diameter (mm)'), pick('s.tip', 'Tip type', PICK.tip), pick('s.fer', 'Ferrule', PICK.fer), size('s.wt', 'Shaft weight (oz)'), size('s.len', 'Shaft length (in)'), { k: 's.str', l: 'Shaft straightness', o: [STR[0], STR[1], 'Just tip lift', STR[2]] }, only('s.scr', 'No scratches on the shaft'), only('s.dent', 'No dents on the shaft')] }] : [])
+  ...(c === 'Shafts' ? [{ t: 'Shaft and tip', h: 'For listings with more than one shaft, one of them has to match everything you pick here.', f: [pick('s.mat', 'Shaft material', PICK.shaft), size('s.dia', 'Tip diameter (mm)'), pick('s.tip', 'Tip type', PICK.tip), pick('s.fer', 'Ferrule', PICK.fer), size('s.wt', 'Shaft weight (oz)'), size('s.len', 'Shaft length (in)'), only('s.dent', 'No dents on the shaft')] }] : [])
 ];
 const got = (f, v) => f.o.filter(o => Array.isArray(v) && v.includes(o));
 const isSet = (f, v) => f.r ? !!(v && (v[0] || v[1])) : f.o ? !!got(f, v).length : !!v;
@@ -271,7 +271,7 @@ const fits = (maker, q, s) => {
     && anyOf([q.w1, q.w2], s.w) && anyOf([(q.ven || '').trim() || 'None'], s.ven) && anyOf([q.ht], s.ht) && anyOf([q.ht === 'Wrap' ? q.hm : ''], s.wrap) && anyOf([q.ht === 'Wood' ? q.hm : ''], s.hw)
     && anyOf([q.inl], s.inl) && anyOf([q.jm], s.jm) && anyOf([q.pin], s.pin) && anyOf([q.pm], s.pm)
     && (!shafts || Array.from({ length: n }, (_, i) => 's' + i + '.').some(p => anyOf([band('tw', q['b.wt'], q[p + 'wt'])], s.tw) && ['wt', 'len', 'dia'].every(k => anyOf([band('s.' + k, q[p + k])], s['s.' + k]))
-      && anyOf([q[p + 'mat']], s['s.mat']) && anyOf([q[p + 'tip']], s['s.tip']) && anyOf([q[p + 'fer']], s['s.fer']) && anyOf([straight(q, p)], s['s.str']) && (!s['s.scr'] || q[p + 'scr'] === 'No') && (!s['s.dent'] || q[p + 'dent'] === 'No')));
+      && anyOf([q[p + 'mat']], s['s.mat']) && anyOf([q[p + 'tip']], s['s.tip']) && anyOf([q[p + 'fer']], s['s.fer']) && (!s['s.dent'] || q[p + 'dent'] === 'No')));
 };
 
 const box = (id, k, v, l, on) => `<label class="opt"><input type="checkbox" id="${id}" data-fk="${k}" data-fv="${esc(v)}" ${on ? 'checked' : ''}>${esc(l)}</label>`;
