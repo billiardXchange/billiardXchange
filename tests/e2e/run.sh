@@ -7,7 +7,7 @@ bin=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1); [ -n "$b
 export PGDIR SECRET=local-test-secret-that-is-long-enough-123 REST=http://127.0.0.1:54998
 PGDIR=$(mktemp -d); as=(); if [ "$(id -u)" = 0 ]; then chown postgres "$PGDIR"; chmod 755 "$PGDIR"; as=(runuser -u postgres --); fi
 pids=(); trap 'kill "${pids[@]}" 2>/dev/null || true; "${as[@]}" "$(command -v pg_ctl)" -D "$PGDIR/db" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$PGDIR"' EXIT
-"${as[@]}" "$(command -v initdb)" -D "$PGDIR/db" -A trust -U postgres >/dev/null
+"${as[@]}" "$(command -v initdb)" -D "$PGDIR/db" -A trust -E UTF8 --locale=C -U postgres >/dev/null
 "${as[@]}" "$(command -v pg_ctl)" -D "$PGDIR/db" -o "-k $PGDIR -c listen_addresses=''" -l "$PGDIR/log" -w start >/dev/null
 db() { psql -h "$PGDIR" -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 db -f supabase/tests/stub.sql; for f in supabase/migrations/*.sql; do db -f "$f"; done

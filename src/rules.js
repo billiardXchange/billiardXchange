@@ -10,7 +10,8 @@ const CATS={
  Gloves:{spec:['Maker','Size','Hand worn on'],shots:['Front','Back','Worst wear']},
  Extensions:{spec:['Maker','Fits','Length (in)'],shots:['Full extension','Attachment end','Worst wear']},
  Accessories:{spec:['Maker','Type','Quantity'],shots:['Full item','Label or maker mark','Worst wear']}};
-const PICK={wood:['Birdseye maple','Curly maple','Straight-grain maple','Ebony','Cocobolo','Purpleheart','Bocote','Rosewood','Bubinga','Walnut'],
+const PICK={maker:['Balabushka','Cuetec','Fury','Jacoby','Joss','Longoni','Lucasi','McDermott','Meucci','Mezz','OB','Palmer','Pechauer','Players','Poison','Predator','Samsara','Schon','Southwest','Szamboti','Tad','Viking','Independent maker'],
+ wood:['Birdseye maple','Curly maple','Straight-grain maple','Ebony','Cocobolo','Purpleheart','Bocote','Rosewood','Bubinga','Walnut'],
  wrap:['Irish linen','Smooth leather','Stacked leather','Embossed leather','Lizard','Cork','Rubber'],
  inlay:['None','Natural material','Mother of pearl','Abalone','Turquoise','Silver','Juma','Bone','Contrasting wood'],
  joint:['Stainless steel','Phenolic','Natural material','Wood to wood','Juma','Brass','Titanium'],pin:['3/8-10','3/8-11','5/16-14','5/16-18','Radial','Uni-Loc'],
