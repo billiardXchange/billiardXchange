@@ -5,9 +5,11 @@ A marketplace like Poshmark for pool gear. `prototype/index.html` is a working p
 ## What is here
 - `prototype/index.html`: the clickable prototype
 - `wrangler.jsonc`: Cloudflare hosting settings. Build with `npm run build`, deploy with `npx wrangler deploy`
+- `worker/index.js`: adds the photo, title, and price to shared listing links
 - `src`, `index.html`, `public`: the website (`npm install`, then `npm run dev`)
 - `src/filters.js`: cue and shaft filters. `supabase/migrations/*_cue_filters.sql` has the same rules for the database
 - `tests/cleanvideo.mjs`: checks that hidden location data is removed from videos
+- `tests/previews.mjs`: checks the previews for shared links
 - `tests/e2e/run.sh`: walks through the site as a seller, reviewer, and visitor on a local database
 - `supabase/migrations`: the real database, covering accounts, listings, photos and videos, and review
 - `supabase/tests/run.sh`: checks the rules in a throwaway local Postgres
