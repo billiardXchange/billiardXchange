@@ -39,7 +39,7 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - Each shaft: material (maple, kielwood, carbon fiber, or other), weight, length, tip diameter, tip type, ferrule material, rolls straight, scratches, dents.
 - If a piece does not roll straight: is it just joint lift? For shafts, if not, is it just tip lift?
 - A photo of every disclosed flaw. A roll video of each piece. An optional 30-second item video.
-- Ivory cannot be listed. "Natural material" is for parts nobody can identify. The seller states that, to their knowledge, no part is ivory.
+- Ivory cannot be listed. "Natural material" is for parts nobody can identify. Sellers are not asked about ivory. The site blocks listings that mention it, and reviewers check photos.
 
 ### Repairs
 - Every job is quoted for the type of cue and the repair, by a vetted shop.

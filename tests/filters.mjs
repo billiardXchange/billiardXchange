@@ -17,7 +17,7 @@ for (const [k, x, b] of [['dia', '11.94', 'Under 12'], ['dia', '11.95', '12-12.4
 add('accents', { maker: ['Schon'] }, true, cue, 'Schön Cues'); add('other maker', { maker: ['Other'] }, true, cue, 'Joe Smith');
 for (const [wt, b] of [['12.9', ''], ['12.94', ''], ['12.95', '17-18'], ['14', '17-18'], ['14.04', '17-18'], ['14.05', '18.1-19'], ['15', '18.1-19'], ['15.1', '19.1-20'], ['16', '19.1-20'], ['16.1', 'Over 20'], ['18', 'Over 20']]) for (const x of ['17-18', '18.1-19', '19.1-20', 'Over 20']) add(`${wt} + 4 oz is in ${x}`, { tw: [x] }, x === b, { ...cue, n: '1', 'b.wt': wt });
 // every required question has a filter
-const F = { b: 'b.', s0: 's.' }, map = { w1: 'w', w2: 'w', hm: 'wrap' }, asked = groups('Cues', { n: '1', ht: 'Wrap' }).flatMap(g => g.f).map(f => f.k).filter(k => !['noiv', 'n', 'jp', 's0.str', 's0.scr'].includes(k));
+const F = { b: 'b.', s0: 's.' }, map = { w1: 'w', w2: 'w', hm: 'wrap' }, asked = groups('Cues', { n: '1', ht: 'Wrap' }).flatMap(g => g.f).map(f => f.k).filter(k => !['n', 'jp', 's0.str', 's0.scr'].includes(k));
 for (const k of asked) ok('has a filter: ' + k, all.includes(map[k] || k.replace(/^s0\./, 's.')));
 const R = a => a[Math.floor(Math.random() * a.length)], some = a => a.filter(() => Math.random() < .3), yn = () => R(['Yes', 'No']), num = (a, b) => (a + Math.random() * (b - a)).toFixed(R([0, 1, 2]));
 const word = a => R([...a, R(a) + ' and ' + R(a), 'Unknown', R(a).toUpperCase() + '!']);

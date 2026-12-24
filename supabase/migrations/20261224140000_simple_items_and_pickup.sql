@@ -1,4 +1,5 @@
 -- Chalk and tips get a short form, and any listing can offer local pickup.
+-- Sellers are no longer asked whether every part is free of ivory. Mentions of ivory are still blocked.
 -- Safe to run more than once. Existing listings stay as they are: shipping only.
 alter table public.listings add column if not exists delivery text not null default 'ship' check (delivery in ('ship','both','pickup'));
 alter table public.listings add column if not exists pickup_area text not null default '' check (char_length(pickup_area) <= 60);
@@ -28,7 +29,6 @@ begin
   if (select count(*) from public.listing_media m where m.listing_id = l.id and m.kind = 'photo') < need then out := out || 'photos'::text; end if;
 
   if has_q then
-    if d->>'noiv' is distinct from 'Yes' then out := out || 'ivory statement'::text; end if;
     if coalesce(d->>'jp','') not in ('Yes','No') then out := out || 'joint protectors'::text; end if;
     if coalesce(d->>'n','') !~ '^[0-4]$' or (l.category = 'Shafts' and d->>'n' = '0') then
       return out || 'number of shafts'::text;
