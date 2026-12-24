@@ -15,7 +15,7 @@ Domain: registered at GoDaddy. Website host: Cloudflare (planned). Accounts, dat
 
 ## Decided
 - **Categories:** cues, shafts, cases, tips, chalk, gloves, extensions, accessories.
-- **Review:** a team member approves every listing before it goes live.
+- **Review:** a team member approves every listing before it goes live. Reviewers cannot approve their own listings. Admins can.
 - **Selling fee:** 10% of the first $2,000, then 6% of the part above it. Paid by the seller.
 - **Shipping, regular sales:** $7.99 flat under $200, paid by the buyer. At $200 and up, the seller sets the charge and must insure.
 
@@ -33,7 +33,7 @@ Domain: registered at GoDaddy. Website host: Cloudflare (planned). Accounts, dat
 - Butt: weight, length, rolls straight, scratches, dents.
 - Butt materials: forearm wood (up to two), veneer colors, handle wood or wrap type, inlay materials.
 - Joint: joint material, pin type, pin material.
-- Each shaft: weight, length, tip diameter, tip type, ferrule material, rolls straight, scratches, dents.
+- Each shaft: material (maple, kielwood, carbon fiber, or other), weight, length, tip diameter, tip type, ferrule material, rolls straight, scratches, dents.
 - If a piece does not roll straight: is it just joint lift? For shafts, if not, is it just tip lift?
 - A photo of every disclosed flaw. A roll video of each piece. An optional 30-second item video.
 - Ivory cannot be listed. "Natural material" is for parts nobody can identify. The seller states that, to their knowledge, no part is ivory.

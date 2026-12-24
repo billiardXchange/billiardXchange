@@ -14,7 +14,7 @@ http.createServer(async (q, r) => {
   if (q.method === 'OPTIONS') return send(200, {});
   const body = await new Promise(ok => { const a = []; q.on('data', d => a.push(d)).on('end', () => ok(Buffer.concat(a))); }), u = new URL(q.url, 'http://x'), p = u.pathname;
   try {
-    if (p === '/auth/v1/signup') { const { email, password } = JSON.parse(body), n = { id: randomUUID(), email, password }; sql(`insert into auth.users values ('${n.id}')${email.startsWith('staff') ? `; insert into staff values ('${n.id}')` : ''}`); users.set(email, n); return send(200, email.startsWith('new') ? pub(n) : session(n)); }
+    if (p === '/auth/v1/signup') { const { email, password } = JSON.parse(body), n = { id: randomUUID(), email, password }; sql(`insert into auth.users values ('${n.id}')${email.startsWith('staff') ? `; insert into staff values ('${n.id}', ${email.includes('admin')})` : ''}`); users.set(email, n); return send(200, email.startsWith('new') ? pub(n) : session(n)); }
     if (p === '/auth/v1/token') { const { email, password } = JSON.parse(body), n = users.get(email); return n?.password === password ? send(200, session(n)) : send(400, { code: 'invalid_credentials', msg: 'Invalid login credentials' }); }
     if (p === '/auth/v1/logout') return send(204, {});
     if (p.startsWith('/auth/v1/user')) return send(200, pub([...users.values()].find(x => x.id === claims(q)?.sub)));

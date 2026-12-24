@@ -43,12 +43,12 @@ begin
     and public.spec_any(array[d->>'inl'], f->'inl') and public.spec_any(array[d->>'jm'], f->'jm') and public.spec_any(array[d->>'pin'], f->'pin') and public.spec_any(array[d->>'pm'], f->'pm')
     and public.spec_within(public.spec_num(d->>'b.wt'), f->'b.wt') and public.spec_within(public.spec_num(d->>'b.len'), f->'b.len') and public.spec_any(array[public.spec_straight(d, 'b.')], f->'b.str')) then return false; end if;
   if (f ? 'b.scr' and d->>'b.scr' is distinct from 'No') or (f ? 'b.dent' and d->>'b.dent' is distinct from 'No') then return false; end if;
-  if not (f ?| array['tw','s.wt','s.len','s.dia','s.tip','s.fer','s.str','s.scr','s.dent']) then return true; end if;
+  if not (f ?| array['tw','s.mat','s.wt','s.len','s.dia','s.tip','s.fer','s.str','s.scr','s.dent']) then return true; end if;
   for i in 0..n-1 loop  -- one shaft has to match every shaft filter
     p := 's' || i || '.';
     if public.spec_any(array[public.spec_band(public.spec_num(d->>'b.wt') + public.spec_num(d->>(p||'wt')))], f->'tw') and public.spec_any(array[public.spec_shaft_band('wt', public.spec_num(d->>(p||'wt')))], f->'s.wt')
       and public.spec_any(array[public.spec_shaft_band('len', public.spec_num(d->>(p||'len')))], f->'s.len') and public.spec_any(array[public.spec_shaft_band('dia', public.spec_num(d->>(p||'dia')))], f->'s.dia')
-      and public.spec_any(array[d->>(p||'tip')], f->'s.tip') and public.spec_any(array[d->>(p||'fer')], f->'s.fer') and public.spec_any(array[public.spec_straight(d, p)], f->'s.str')
+      and public.spec_any(array[d->>(p||'mat')], f->'s.mat') and public.spec_any(array[d->>(p||'tip')], f->'s.tip') and public.spec_any(array[d->>(p||'fer')], f->'s.fer') and public.spec_any(array[public.spec_straight(d, p)], f->'s.str')
       and not (f ? 's.scr' and d->>(p||'scr') is distinct from 'No') and not (f ? 's.dent' and d->>(p||'dent') is distinct from 'No') then return true; end if;
   end loop;
   return false;

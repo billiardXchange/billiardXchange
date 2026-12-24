@@ -7,7 +7,7 @@ import { spec, drawer, change, drop, filterBar } from './filters.js';
 import * as sell from './sell.js';
 
 const main = $('#main'), dlg = $('#dlg'), flt = $('#flt');
-let user = null, me = null, staff = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', sort: 'new' };
+let user = null, me = null, staff = false, admin = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', sort: 'new' };
 let specs = {}; // picked cue and shaft details
 const PAGE = 24, STATUS = { draft: 'Draft', pending: 'In review', fixes: 'Needs changes', live: 'Live', removed: 'Removed', sold: 'Sold' };
 
@@ -16,8 +16,8 @@ const page = (t, h) => { document.title = t ? `${t} | BilliardXchange` : 'Billia
 const signIn = () => { sessionStorage.setItem('next', location.pathname); go('/signin'); };
 
 async function whoAmI(session) {
-  user = session?.user || null; me = null; staff = false; saved = new Set();
-  if (user) [me, staff, saved] = await Promise.all([run(db.from('profiles').select().eq('id', user.id).maybeSingle()), run(db.rpc('is_staff')), run(db.from('saves').select('listing_id')).then(a => new Set(a.map(x => x.listing_id)))]);
+  user = session?.user || null; me = null; staff = admin = false; saved = new Set();
+  if (user) [me, staff, admin, saved] = await Promise.all([run(db.from('profiles').select().eq('id', user.id).maybeSingle()), run(db.rpc('is_staff')), run(db.rpc('is_admin')), run(db.from('saves').select('listing_id')).then(a => new Set(a.map(x => x.listing_id)))]);
 }
 function nav() {
   const a = [['/', 'Browse'], ['/sell', 'Sell'], ...(user ? [['/account', 'My locker']] : [['/signin', 'Sign in']]), ...(staff ? [['/review', 'Review desk']] : [])];
@@ -79,7 +79,7 @@ ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold
     if (!user) return signIn();
     const [mine, sv] = await Promise.all([run(db.from('listings').select(LISTING).eq('seller_id', user.id).order('updated_at', { ascending: false })), saved.size ? run(db.from('listings').select(LISTING).in('id', [...saved]).eq('status', 'live')) : []]); if (!ok()) return;
     page('My locker', `<div class="row sp"><h1>My locker</h1><button data-act="signout">Sign out</button></div>
-<div><div class="row sp" style="margin-bottom:16px"><h2>Selling</h2><a class="btn go" href="/sell">List an item</a></div>${mine.map(shape).map(l => `<div class="item"><div class="pic">${cover(l)}</div><div><h3>${l.t ? `<a href="/listing/${l.id}">${esc(l.t)}</a>` : `Untitled ${l.c.toLowerCase()} listing`}</h3><div class="row"><span class="tag ${l.status === 'fixes' ? 'warn' : ''}">${STATUS[l.status]}</span>${l.p ? `<span>${usd(l.p)}</span>` : ''}</div>${l.status === 'fixes' ? `<p>Reviewer: ${esc(l.row.reviewer_note)}</p>` : ''}${l.status === 'sold' ? '' : `<div class="row"><a class="btn" href="/sell/${l.id}">${l.status === 'draft' ? 'Finish listing' : 'Edit'}</a>${l.status === 'removed' ? '' : `<button data-act="remove" data-id="${l.id}">Remove</button>`}</div>`}</div></div>`).join('') || '<p>You have not listed anything yet.</p>'}</div>
+<div><div class="row sp" style="margin-bottom:16px"><h2>Selling</h2><a class="btn go" href="/sell">List an item</a></div>${mine.map(shape).map(l => `<div class="item"><div class="pic">${cover(l)}</div><div><h3>${l.t ? `<a href="/listing/${l.id}">${esc(l.t)}</a>` : `Untitled ${l.c.toLowerCase()} listing`}</h3><div class="row"><span class="tag ${l.status === 'fixes' ? 'warn' : ''}">${STATUS[l.status]}</span>${l.p ? `<span>${usd(l.p)}</span>` : ''}</div>${l.status === 'fixes' ? `<p>Reviewer: ${esc(l.row.reviewer_note)}</p>` : ''}${l.status === 'sold' ? '' : `<div class="row"><a class="btn" href="/sell/${l.id}">${l.status === 'draft' ? 'Finish listing' : 'Edit'}</a><button data-act="copy" data-id="${l.id}">Copy</button>${l.status === 'removed' ? '' : `<button data-act="remove" data-id="${l.id}">Remove</button>`}</div>`}</div></div>`).join('') || '<p>You have not listed anything yet.</p>'}</div>
 <div><h2 style="margin-bottom:16px">Saved</h2><div class="grid">${sv.map(r => card(shape(r), saved)).join('') || '<p class="full">Tap the heart on an item to save it here.</p>'}</div></div>
 <form id="pf" class="stack narrow"><h2>Public profile</h2><p class="mute">Anyone can see this. Leave out your address and phone number.</p><label>Display name<input id="p-name" required maxlength="40" value="${esc(me.display_name)}"></label><label>Handle<input id="p-handle" required pattern="[a-z0-9_]{3,24}" title="3 to 24 lowercase letters, numbers, or underscores" autocapitalize="none" value="${esc(me.handle)}"></label><label>City and state<input id="p-loc" maxlength="60" value="${esc(me.location)}"></label><label>About you<textarea id="p-bio" maxlength="500">${esc(me.bio)}</textarea></label><div><button class="go">Save profile</button></div></form>`);
   },
@@ -90,7 +90,7 @@ ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold
       const fl = [...odd(l)]; if (nat(l)) fl.push('Natural material is listed. We do not identify it. The seller stated that, to their knowledge, it is not ivory.');
       if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
       if (l.row.seller_pays_escrow) fl.push('The seller is paying for BX Escrow.'); const own = l.row.seller_id === user.id;
-      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, plus ${shipping(l)}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${own ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button><button data-act="fix" data-id="${l.id}">Ask for changes</button></div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
+      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, plus ${shipping(l)}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
   },
   signin() {
     if (user) return go('/account');
@@ -130,6 +130,12 @@ const A = {
   },
   async follow(b) { if (!user) return signIn(); const on = b.getAttribute('aria-pressed') === 'true', id = b.dataset.id; await run(on ? db.from('follows').delete().eq('seller_id', id) : db.from('follows').insert({ seller_id: id })); b.setAttribute('aria-pressed', !on); b.textContent = on ? 'Follow' : 'Following'; },
   async newlisting(b) { const r = await run(db.from('listings').insert({ category: b.dataset.c, details: ['Cues', 'Shafts'].includes(b.dataset.c) ? { n: '1' } : {} }).select('id').single()); go('/sell/' + r.id); },
+  // Starts a new draft from an old listing. Anything that differs from item to item is left blank.
+  async copy(b) {
+    const o = await run(db.from('listings').select().eq('id', b.dataset.id).single()), details = Object.fromEntries(Object.entries(o.details).filter(([k]) => k !== 'noiv' && !/\.(wt|len|dia|str|jl|tl|scr|scrT|dent|dentT)$/.test(k)));
+    const r = await run(db.from('listings').insert({ category: o.category, title: o.title, maker: o.maker, description: o.description, details, price_cents: o.price_cents, ship_cents: o.ship_cents, seller_pays_escrow: o.seller_pays_escrow }).select('id').single());
+    go('/sell/' + r.id); toast('Copied. Add the condition, measurements, flaws, photos, and videos for this one.');
+  },
   async todraft(b) { await setStatus(b.dataset.id, 'draft'); return route(); },
   remove(b) { ask('Remove this listing?', '<p>It comes off the site. You can edit it and send it for review again later.</p>', 'Remove', async () => { await setStatus(b.dataset.id, 'removed'); route(); }); },
   async approve(b) { await setStatus(b.dataset.id, 'live'); toast('Approved. The listing is live.'); return route(); },

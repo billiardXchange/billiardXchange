@@ -41,6 +41,8 @@ select pg_temp.fails(format('update listings set status=''pending'' where id=%s'
 update listings set details = details || '{"s0.jl":"Yes","s0.fer":"Ivory"}' where id=:lid;
 select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'ivory');
 update listings set details = details || '{"s0.fer":"Natural material"}' where id=:lid;
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 's0.mat');
+update listings set details = details || '{"s0.mat":"Kielwood"}' where id=:lid;
 update listings set status='pending' where id=:lid;
 select pg_temp.fails(format('update listings set price_cents=99900 where id=%s', :lid), 'back to draft');
 select pg_temp.fails(format('insert into listing_media (listing_id,kind,slot,path) values (%s,''photo'',''p9'',%L)', :lid, :'ana'||'/'||:lid||'/9'), 'row-level security');
@@ -66,5 +68,16 @@ delete from storage.objects; update storage.objects set name='swapped';
 select pg_temp.eq('files in use cannot be deleted or swapped', (select string_agg(name, ',') from storage.objects), :'ana'||'/'||:lid||'/r');
 update listings set status='draft' where id=:lid; update listings set price_cents=19900 where id=:lid;
 insert into saves (listing_id) values (:lid);
+-- approving your own listing
+update listings set status='pending' where id=:lid;
+reset role; insert into staff values (:'ana'); set role authenticated;
+select pg_temp.fails(format('update listings set status=''live'' where id=%s', :lid), 'Sellers cannot');
+select pg_temp.fails('update staff set admin=true', 'permission denied');
+reset role; update staff set admin=true where user_id=:'ana'; set role authenticated;
+select pg_temp.fails(format('update listings set price_cents=100 where id=%s', :lid), 'back to draft');
+update listings set status='live' where id=:lid;
+select pg_temp.eq('an admin can approve their own listing', (select status from listings where id=:lid), 'live'::listing_status);
+insert into listings (category) values ('Chalk') returning id as mine \gset
+select pg_temp.fails(format('update listings set status=''live'' where id=%s', :mine), 'Sellers cannot');
 set test.uid = :'bo'; select pg_temp.eq('saves are private', (select count(*) from saves), 0::bigint);
 \echo ALL RULES PASS
