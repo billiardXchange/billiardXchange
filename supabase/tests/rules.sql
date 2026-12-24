@@ -19,7 +19,8 @@ grant execute on function pg_temp.fails(text,text), pg_temp.eq(text,anyelement,a
 insert into auth.users values (:'ana'), (:'bo'), (:'rev'); insert into public.staff values (:'rev');
 select pg_temp.eq('profiles made on sign-up', (select count(*) from profiles), 3::bigint);
 select pg_temp.eq('fee $600', selling_fee_cents(60000), 6000), pg_temp.eq('fee $2,000', selling_fee_cents(200000), 20000),
-       pg_temp.eq('fee $2,001', selling_fee_cents(200100), 20006), pg_temp.eq('fee $5,000', selling_fee_cents(500000), 38000);
+       pg_temp.eq('fee $2,001', selling_fee_cents(200100), 20006), pg_temp.eq('fee $5,000', selling_fee_cents(500000), 38000),
+       pg_temp.eq('fee $11', selling_fee_cents(1100), 350), pg_temp.eq('fee $35', selling_fee_cents(3500), 350), pg_temp.eq('fee $36', selling_fee_cents(3600), 360);
 select pg_temp.eq('ivory caught', mentions_ivory('Ivory ferrule'), true), pg_temp.eq('ivory-colored allowed', mentions_ivory('ivory-colored rings'), false);
 
 set role authenticated; set test.uid = :'ana';
@@ -87,7 +88,8 @@ insert into listing_media (listing_id, kind, slot, path) values (:chalk,'photo',
 update listings set condition='Good' where id=:chalk; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :chalk), 'flaws');
 update listings set condition='New', delivery='pickup' where id=:chalk; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :chalk), 'pickup area');
 select pg_temp.fails(format('update listings set delivery=''drone'' where id=%s', :chalk), 'check constraint');
-update listings set pickup_area='Austin, TX', price_cents=30000 where id=:chalk; update listings set status='pending' where id=:chalk;
+update listings set pickup_area='Austin, TX', price_cents=350 where id=:chalk; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :chalk), 'price');
+update listings set price_cents=30000 where id=:chalk; update listings set status='pending' where id=:chalk;
 select pg_temp.eq('pickup needs no shipping charge', (select status from listings where id=:chalk), 'pending'::listing_status);
 -- cue sellers can skip some questions, but a number that is given must be a number
 insert into listings (category, title, maker, condition, price_cents, description, flaws, details) values ('Cues', 'Short form cue', 'Test', 'Good', 15000, repeat('d',45), 'None',

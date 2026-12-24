@@ -51,5 +51,7 @@ const odd=l=>l.q?groups(l.c,l.q).flatMap(g=>g.f.filter(f=>f.r&&(+l.q[f.k]<f.r[0]
 const rollSlots=l=>!hasQ(l.c)?[]:[...(l.c==='Cues'?[{k:'b',lb:'Butt rolling'}]:[]),...Array.from({length:+(l.q?.n??1)},(_,i)=>({k:'s'+i,lb:+(l.q?.n??1)>1||l.c==='Cues'?`Shaft ${i+1} rolling`:'Shaft rolling'}))];
 const nat=l=>/natural material/i.test(Object.values(l.q||{}).join(' '));
 export const WINDOW={OWN_SHIP:200,VIDEO_MAX:30};
-export const saleFee=p=>Math.round((Math.min(p,2000)*.1+Math.max(0,p-2000)*.06)*100)/100;
+// 10% of the first $2,000 and 6% above that, but never less than $3.50
+export const MIN_FEE=3.5;
+export const saleFee=p=>p>0?Math.max(MIN_FEE,Math.round((Math.min(p,2000)*.1+Math.max(0,p-2000)*.06)*100)/100):0;
 export {SIMPLE,condOf,DELIVERY,COND,CATS,PICK,TOL,tol,TOLTXT,hasQ,groups,val,need,rows,ivory,odd,noFlaw,flawSlots,extras,rollSlots,nat};

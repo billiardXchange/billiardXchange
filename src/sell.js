@@ -1,4 +1,4 @@
-import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, WINDOW } from './rules.js';
+import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, MIN_FEE, WINDOW } from './rules.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { addMedia, removeMedia } from './media.js';
 
@@ -62,7 +62,7 @@ function side() {
   const todo = steps(), fee = saleFee(L.p) + (L.esc ? 200 : 0), noIv = !todo.some(s => s.iv);
   const list = [...new Set(todo.map(s => s.sec))].map(sec => { const a = todo.filter(s => s.sec === sec), left = a.filter(s => !s.ok); return [sec, a.length - left.length, a.length, left[0]]; });
   const line = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
-  $('#side').innerHTML = `<h2>Ready for review?</h2><ul class="todo">${list.map(([t, k, n, s]) => `<li class="${s ? '' : 'ok'}">${s ? `<button type="button" class="jump" data-act="showstep" data-id="${s.id}">${t}${n > 1 ? `, ${k} of ${n}` : ''}</button>` : `${t}<span class="mute">done</span>`}</li>`).join('')}</ul><div class="sum">${line('Your price', usd(L.p))}${L.p > 2000 ? line('10% of the first $2,000', usd(200)) + line(`6% of the other ${usd(L.p - 2000)}`, usd(saleFee(L.p) - 200)) : line('Selling fee, 10%', usd(saleFee(L.p)))}${L.esc ? line('BX Inspection', usd(200)) : ''}<div class="tot"><span>You keep</span><span>${L.p > fee ? usd(L.p - fee) : usd(0)}</span></div></div>${!noIv ? '<p class="flaw"><b>Ivory cannot be sold here.</b> Items with any ivory parts are not allowed, however they are described.</p>' : ''}<button class="go" data-act="submit">Send for review</button><p class="mute" id="saved">${dirty ? 'Saving...' : 'Draft saved'}</p>`;
+  $('#side').innerHTML = `<h2>Ready for review?</h2><ul class="todo">${list.map(([t, k, n, s]) => `<li class="${s ? '' : 'ok'}">${s ? `<button type="button" class="jump" data-act="showstep" data-id="${s.id}">${t}${n > 1 ? `, ${k} of ${n}` : ''}</button>` : `${t}<span class="mute">done</span>`}</li>`).join('')}</ul><div class="sum">${line('Your price', usd(L.p))}${L.p > 2000 ? line('10% of the first $2,000', usd(200)) + line(`6% of the other ${usd(L.p - 2000)}`, usd(saleFee(L.p) - 200)) : line(L.p > 0 && L.p * .1 < MIN_FEE ? 'Selling fee, minimum' : 'Selling fee, 10%', usd(saleFee(L.p)))}${L.esc ? line('BX Inspection', usd(200)) : ''}<div class="tot"><span>You keep</span><span>${L.p > fee ? usd(L.p - fee) : usd(0)}</span></div></div>${!noIv ? '<p class="flaw"><b>Ivory cannot be sold here.</b> Items with any ivory parts are not allowed, however they are described.</p>' : ''}<button class="go" data-act="submit">Send for review</button><p class="mute" id="saved">${dirty ? 'Saving...' : 'Draft saved'}</p>`;
   placeTip();
 }
 
