@@ -3,14 +3,17 @@
 import { esc, PICK } from './rules.js';
 
 const STR = ['Rolls straight', 'Just joint lift', 'More than lift'], VEN = ['None', 'Black', 'White', 'Red', 'Green', 'Blue', 'Yellow', 'Orange'];
-const TW = ['17-18', '18.1-19', '19.1-20', 'Over 20'];
+// Sizes people pick from: [label, highest value in tenths]. Sizes are rounded to 0.1, so nothing falls between two choices.
+const BANDS = { tw: [['', 169], ['17-18', 180], ['18.1-19', 190], ['19.1-20', 200], ['Over 20', 1 / 0]], 's.dia': [['Under 12', 119], ['12-12.4', 124], ['12.5-12.9', 129], ['13 and up', 1 / 0]],
+  's.wt': [['Under 3.5', 34], ['3.5-3.9', 39], ['4-4.4', 44], ['4.5 and up', 1 / 0]], 's.len': [['Under 29', 289], ['29-29.4', 294], ['29.5-29.9', 299], ['30 and up', 1 / 0]] };
+const size = (k, l) => ({ k, l, o: BANDS[k].map(b => b[0]).filter(Boolean) });
 const pick = (k, l, o) => ({ k, l, o: [...o, 'Other'] }), range = (k, l) => ({ k, l, r: 1 }), only = (k, l) => ({ k, l, flag: 1 });
 export const FILTERS = c => [
-  { t: c === 'Cues' ? 'Maker and total weight' : 'Maker', f: [pick('maker', 'Maker', PICK.maker), ...(c === 'Cues' ? [{ k: 'tw', l: 'Total weight (oz)', o: TW }] : [])] },
+  { t: c === 'Cues' ? 'Maker and total weight' : 'Maker', f: [pick('maker', 'Maker', PICK.maker), ...(c === 'Cues' ? [size('tw', 'Total weight (oz)')] : [])] },
   ...(c === 'Cues' ? [{ t: 'Butt', f: [range('b.wt', 'Butt weight (oz)'), range('b.len', 'Butt length (in)'), { k: 'b.str', l: 'Butt straightness', o: STR }, only('b.scr', 'No scratches on the butt'), only('b.dent', 'No dents on the butt')] },
     { t: 'Woods, wrap, and inlays', f: [pick('w', 'Forearm wood', PICK.wood), pick('ven', 'Veneer colors', VEN), { k: 'ht', l: 'Handle', o: ['Wrap', 'Wood'] }, pick('wrap', 'Wrap type', PICK.wrap), pick('hw', 'Handle wood', PICK.wood), pick('inl', 'Inlays', PICK.inlay)] }] : []),
   { t: 'Joint and pin', f: [pick('jm', 'Joint material', PICK.joint), pick('pin', 'Pin type', PICK.pin), ...(c === 'Cues' ? [pick('pm', 'Pin material', PICK.pinM)] : [])] },
-  { t: 'Shaft and tip', h: 'You will see items with at least one shaft that matches everything you pick here.', f: [range('s.dia', 'Tip diameter (mm)'), pick('s.tip', 'Tip type', PICK.tip), pick('s.fer', 'Ferrule', PICK.fer), range('s.wt', 'Shaft weight (oz)'), range('s.len', 'Shaft length (in)'), { k: 's.str', l: 'Shaft straightness', o: [STR[0], STR[1], 'Just tip lift', STR[2]] }, only('s.scr', 'No scratches on the shaft'), only('s.dent', 'No dents on the shaft')] }
+  ...(c === 'Shafts' ? [{ t: 'Shaft and tip', h: 'For listings with more than one shaft, one of them has to match everything you pick here.', f: [size('s.dia', 'Tip diameter (mm)'), pick('s.tip', 'Tip type', PICK.tip), pick('s.fer', 'Ferrule', PICK.fer), size('s.wt', 'Shaft weight (oz)'), size('s.len', 'Shaft length (in)'), { k: 's.str', l: 'Shaft straightness', o: [STR[0], STR[1], 'Just tip lift', STR[2]] }, only('s.scr', 'No scratches on the shaft'), only('s.dent', 'No dents on the shaft')] }] : [])
 ];
 const got = (f, v) => f.o.filter(o => Array.isArray(v) && v.includes(o));
 const isSet = (f, v) => f.r ? !!(v && (v[0] || v[1])) : f.o ? !!got(f, v).length : !!v;
@@ -27,16 +30,15 @@ const norm = s => ' ' + String(s ?? '').toLowerCase().normalize('NFD').replace(/
 const anyOf = (vals, w) => !w || vals.map(norm).filter(v => v.trim()).some(v => w.any.some(x => v.includes(norm(x))) || (w.not && !w.not.some(x => v.includes(norm(x)))));
 const within = (t, r) => !r || (num(t) && (r[0] == null || +t >= r[0]) && (r[1] == null || +t <= r[1]));
 const straight = (q, p) => q[p + 'str'] === 'Yes' ? STR[0] : q[p + 'str'] !== 'No' ? '' : q[p + 'jl'] === 'Yes' ? STR[1] : q[p + 'tl'] === 'Yes' ? 'Just tip lift' : STR[2];
-// Butt plus shaft, rounded to 0.1 oz so nothing falls between two choices.
 const num = t => /^\d{1,6}(\.\d{1,6})?$/.test(t ?? '');
-const band = (a, b) => { if (!num(a) || !num(b)) return ''; const w = Math.round(Math.round((+a + +b) * 1e6) / 1e5); return w < 170 ? '' : w <= 180 ? TW[0] : w <= 190 ? TW[1] : w <= 200 ? TW[2] : TW[3]; };
+const band = (k, ...a) => { if (!a.every(num)) return ''; const x = Math.round(Math.round(a.reduce((n, v) => n + +v, 0) * 1e6) / 1e5); return BANDS[k].find(b => x <= b[1])[0]; };
 export const fits = (maker, q, s) => {
   const n = +(q.n || 1), shafts = Object.keys(s).some(k => k[0] === 's') || s.tw;
   return anyOf([maker], s.maker)
     && within(q['b.wt'], s['b.wt']) && within(q['b.len'], s['b.len']) && anyOf([straight(q, 'b.')], s['b.str']) && (!s['b.scr'] || q['b.scr'] === 'No') && (!s['b.dent'] || q['b.dent'] === 'No')
     && anyOf([q.w1, q.w2], s.w) && anyOf([(q.ven || '').trim() || 'None'], s.ven) && anyOf([q.ht], s.ht) && anyOf([q.ht === 'Wrap' ? q.hm : ''], s.wrap) && anyOf([q.ht === 'Wood' ? q.hm : ''], s.hw)
     && anyOf([q.inl], s.inl) && anyOf([q.jm], s.jm) && anyOf([q.pin], s.pin) && anyOf([q.pm], s.pm)
-    && (!shafts || Array.from({ length: n }, (_, i) => 's' + i + '.').some(p => anyOf([band(q['b.wt'], q[p + 'wt'])], s.tw) && within(q[p + 'wt'], s['s.wt']) && within(q[p + 'len'], s['s.len']) && within(q[p + 'dia'], s['s.dia'])
+    && (!shafts || Array.from({ length: n }, (_, i) => 's' + i + '.').some(p => anyOf([band('tw', q['b.wt'], q[p + 'wt'])], s.tw) && ['wt', 'len', 'dia'].every(k => anyOf([band('s.' + k, q[p + k])], s['s.' + k]))
       && anyOf([q[p + 'tip']], s['s.tip']) && anyOf([q[p + 'fer']], s['s.fer']) && anyOf([straight(q, p)], s['s.str']) && (!s['s.scr'] || q[p + 'scr'] === 'No') && (!s['s.dent'] || q[p + 'dent'] === 'No')));
 };
 
