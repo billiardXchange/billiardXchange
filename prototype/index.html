@@ -205,24 +205,7 @@ const ART={
  Accessories:a=>[[110,34],[200,26],[280,26]].map(([x,w])=>`<path d="M${x-w+8} 98h${2*w}v130h${-2*w}z" fill="#000" opacity=".2"/><path d="M${x-w} 100q0-22 ${w}-22t${w} 22v112h${-2*w}z" fill="${a.w}"/><path d="M${x+w*.35} 81q${w*.65} 4 ${w*.65} 19v112h${-w*.65}z" fill="#000" opacity=".2"/><path d="M${x-w} 116h${2*w}v8h${-2*w}zM${x-w} 180h${2*w}v8h${-2*w}z" fill="${a.v}"/><path d="M${x-w} 204h${2*w}v10h${-2*w}z" fill="${a.d}"/>`).join('')};
 const VB=['0 0 400 300','20 130 180 135','200 40 180 135','110 90 190 142','60 60 280 210'];
 const art=(l,i=0)=>{const ph=l.photos?.[i];if(ph&&ph!=='sample')return `<img src="${esc(ph)}" alt="${esc(CATS[l.c].shots[i])}">`;const a=l.a||{w:'#d9a35f',d:'#231a18',v:'#ffc72e',r:'#f3efe4',b:'#0a66ad'};return `<svg viewBox="${VB[i%5]}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(l.t+', '+CATS[l.c].shots[i])}"><rect width="400" height="300" fill="${l.id%2?'#e7e7e9':'#d6d7db'}"/><path d="M0 300L400 0v300z" fill="#000" opacity=".07"/>${ART[l.c](a)}</svg>`};
-const half = x => 40 - x * .0172; // the cue narrows toward the tip
-const band = (a, b, fill) => `<path d="M${a} ${-half(a)}L${b} ${-half(b)}V${half(b)}L${a} ${half(a)}z" fill="${fill}"/>`;
-const point = (x, len, side, c) => c.map((f, i) => { const y = side * (half(x) - i * 5), tip = side * (6 - i); return `<path d="M${x} ${y}L${x + len - i * 34} ${tip}L${x} ${side < 0 ? tip - 6 + i * 2 : tip + 6 - i * 2}z" fill="${f}"/>`; }).join('');
-const cue = (id, c) => `<g>${band(0, 26, '#17171a')}${band(26, 34, c.ring)}${band(34, 210, c.sleeve)}${[60, 100, 140, 180].map(x => `<path d="M${x} -13l11 13-11 13-11-13z" fill="${c.inlay}"/>`).join('')}${band(210, 216, c.ring)}${band(216, 222, c.accent)}${band(222, 228, c.ring)}
-${band(228, 560, `url(#${id}w)`)}${band(560, 566, c.ring)}${band(566, 572, c.accent)}${band(572, 578, c.ring)}
-${band(578, 960, c.wood)}${c.grain ? [-22, -9, 7, 19].map((y, i) => `<path d="M${590 + i * 21} ${y}q90 ${i % 2 ? 7 : -6} 180 0t185 0" fill="none" stroke="${c.grain}" stroke-width="1.6"/>`).join('') : ''}${point(578, 330, -1, c.points)}${point(578, 330, 1, c.points)}${point(578, 250, .12, c.points)}
-${band(960, 966, c.accent)}${band(966, 1004, `url(#${id}s)`)}${band(1004, 1010, c.accent)}${band(1010, 1900, '#ecd2a2')}${[-12, 1, 11].map((y, i) => `<path d="M${1030 + i * 60} ${y}q200 ${i - 1} 700 0" fill="none" stroke="#c9a468" stroke-width="1.200" opacity=".7"/>`).join('')}
-${band(0, 1900, `url(#shade)`)}</g>`;
-const wrap = (id, a, b) => `<pattern id="${id}w" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0h7v7H0z" fill="${a}"/><path d="M1 0v7M4.500 0v7" stroke="${b}" stroke-width="1.300"/></pattern><linearGradient id="${id}s" x2="0" y2="1"><stop stop-color="#8d9299"/><stop offset=".3" stop-color="#fff"/><stop offset=".55" stop-color="#a9adb4"/><stop offset="1" stop-color="#55585e"/></linearGradient>`;
-const HERO = `<svg class="art" viewBox="0 0 700 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${wrap('a', '#1b1b1e', '#34343a')}${wrap('b', '#e9e7e1', '#b9b6ae')}
-<linearGradient id="shade" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".5"/><stop offset=".2" stop-color="#fff" stop-opacity=".1"/><stop offset=".32" stop-color="#fff" stop-opacity=".5"/><stop offset=".44" stop-color="#fff" stop-opacity=".04"/><stop offset=".7" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".66"/></linearGradient>
-<linearGradient id="felt" x2="1" y2="1"><stop stop-color="#1c38ff"/><stop offset="1" stop-color="#0014c4"/></linearGradient></defs>
-<path d="M420 -400H2400V1100H-585z" fill="url(#felt)"/>
-<g transform="translate(24 40)" opacity=".34"><path transform="translate(385 310) rotate(56.200) translate(-760 -46)" d="M0 0L1900 33V59L0 92z" fill="#000a66"/></g>
-<g transform="translate(385 310) rotate(56.200) translate(-760 0)">${cue('b', { ring: '#f4f4f2', sleeve: '#141416', inlay: '#f4f4f2', accent: '#8b9099', wood: '#1a1412', grain: '#3a2a22', points: ['#f4f4f2', '#2a45ff', '#d9b98a'] })}</g>
-<path transform="translate(409 350) rotate(-56.200) translate(-760 0)" d="M0 -46L1900 -13V13L0 46z" fill="#00063f" opacity=".42"/>
-<g transform="translate(385 310) rotate(-56.200) translate(-760 0)">${cue('a', { ring: '#f4f4f2', sleeve: '#d7a765', inlay: '#141416', accent: '#0a0a0b', wood: '#dcae6c', grain: '#b98a48', points: ['#0a0a0b', '#f4f4f2', '#001eff'] })}</g></svg>`;
-
+const HERO = `<svg class="art" viewBox="973 262 212 212" aria-hidden="true"><path fill="#001eff" d="M978 261.5h63.5l32 49-36 52.500zM1114 261.5h70l-142.500 213h-70.500zM1115 376l66.500 99h-68l-32.500-48z"/></svg>`;
 const icon = d => `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 const ICONS = {
   measure: icon('<path d="M4 30h40v12H4zM11 30v5m7-5v7m7-7v5m7-5v7m7-7v5M8 18h32M8 18l6-5m-6 5l6 5m26-5l-6-5m6 5l-6 5"/>'),
