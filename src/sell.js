@@ -41,7 +41,7 @@ function media() {
 function questions() {
   $('#cueq').innerHTML = Object.entries(PICK).map(([k, a]) => `<datalist id="pk-${k}">${a.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`).join('') + groups(L.c, L.q).map(g => `<fieldset><legend>${g.t}</legend>${g.h ? `<p class="mute">${g.h}</p>` : ''}<div class="form">${g.f.map(f => {
     const id = 'q-' + f.k.replace('.', '-'), v = val(L.q, f), a = `id="${id}" data-q="${f.k}"`;
-    return `<label>${f.l}${f.t === 'yn' || f.t === 'sel' ? `<select ${a}>${opts([...(f.k === 'n' ? [] : [['', 'Choose one']]), ...(f.o || ['Yes', 'No']).map(x => [x, f.k === 'n' && x === '0' ? 'None, butt only' : x])], v)}</select>` : f.t === 'num' ? `<input ${a} type="number" min="0" max="999" step="0.01" inputmode="decimal" value="${esc(v)}">` : `<input ${a} maxlength="200" ${f.s ? `list="pk-${f.s}"` : ''} placeholder="${f.p || (f.s ? 'Pick one or type your own' : '')}" value="${esc(v)}">`}</label>`;
+    return `<label><span>${f.l}${f.opt ? '<span class="mute" style="font-weight:400"> Optional</span>' : ''}</span>${f.t === 'yn' || f.t === 'sel' ? `<select ${a}>${opts([...(f.k === 'n' ? [] : [['', 'Choose one']]), ...(f.o || ['Yes', 'No']).map(x => [x, f.k === 'n' && x === '0' ? 'None, butt only' : x])], v)}</select>` : f.t === 'num' ? `<input ${a} type="number" min="0" max="999" step="0.01" inputmode="decimal" value="${esc(v)}">` : `<input ${a} maxlength="200" ${f.s ? `list="pk-${f.s}"` : ''} placeholder="${f.p || (f.s ? 'Pick one or type your own' : '')}" value="${esc(v)}">`}</label>`;
   }).join('')}</div>${g.i > 0 ? `<div><button type="button" data-act="copyshaft" data-i="${g.i}">Copy answers from shaft 1</button></div>` : ''}</fieldset>`).join('');
 }
 // Redraws a block only when what it shows has changed, so typing is never interrupted.
@@ -75,7 +75,7 @@ function steps() {
   const ph = Object.keys(L.m.photo).length, shots = CATS[L.c].shots;
   if (simple) add('Photos', 'm-photo-p0', ph, 'Add a photo', 'Tap the box to take a photo or pick one from your phone.');
   else shots.forEach((s, i) => add('Photos', 'm-photo-p' + i, L.m.photo['p' + i], `Add a photo: ${low(s)}`, 'Tap the box to take a photo or pick one from your phone.'));
-  if (hasQ(L.c)) for (const g of groups(L.c, L.q)) for (const f of g.f) if (!f.x) {
+  if (hasQ(L.c)) for (const g of groups(L.c, L.q)) for (const f of g.f) if (!f.x && !(f.opt && !val(L.q, f))) {
     const v = val(L.q, f), num = f.t === 'num';
     add('Details', 'q-' + f.k.replace('.', '-'), num ? /^\d{1,3}(\.\d+)?$/.test(v) : v, `${g.t}: ${low(f.l)}`, f.t === 'yn' ? 'Choose Yes or No.' : f.t === 'sel' ? 'Tap the box and pick one.' : num ? 'Measure it and type just the number.' : /T$/.test(f.k) ? 'A few words is fine.' : 'Pick one or type your own. If you are not sure, write Unknown.');
   }

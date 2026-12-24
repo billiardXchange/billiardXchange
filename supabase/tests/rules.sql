@@ -89,4 +89,13 @@ update listings set condition='New', delivery='pickup' where id=:chalk; select p
 select pg_temp.fails(format('update listings set delivery=''drone'' where id=%s', :chalk), 'check constraint');
 update listings set pickup_area='Austin, TX', price_cents=30000 where id=:chalk; update listings set status='pending' where id=:chalk;
 select pg_temp.eq('pickup needs no shipping charge', (select status from listings where id=:chalk), 'pending'::listing_status);
+-- cue sellers can skip some questions, but a number that is given must be a number
+insert into listings (category, title, maker, condition, price_cents, description, flaws, details) values ('Cues', 'Short form cue', 'Test', 'Good', 15000, repeat('d',45), 'None',
+  '{"n":"1","w1":"Ebony","jm":"Phenolic","pin":"Radial","b.str":"Yes","b.scr":"No","b.dent":"No","s0.mat":"Maple","s0.dia":"12.75","s0.tip":"Kamui","s0.str":"Yes","s0.scr":"No","s0.dent":"No","b.wt":"heavy"}') returning id as cue \gset
+insert into listing_media (listing_id, kind, slot, path) select :cue, 'photo', 'p'||i, :'bo'||'/'||:cue||'/'||i from generate_series(1,5) i;
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 'Not ready for review: b.wt');
+update listings set details = details - 'b.wt' - 's0.dia' where id=:cue; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 's0.dia');
+update listings set details = details || '{"s0.dia":"12.75"}' where id=:cue; update listings set status='pending' where id=:cue;
+select pg_temp.eq('a cue can skip the optional questions', (select status from listings where id=:cue), 'pending'::listing_status);
+select pg_temp.eq('searching copes with skipped answers', (select count(*) >= 0 from find_cues('{}'::jsonb)), true);
 \echo ALL RULES PASS
