@@ -4,6 +4,8 @@ import { esc, hasQ } from './rules.js';
 // The publishable key is meant to be public. The database rules decide what each person can do.
 const URL_ = import.meta.env.VITE_SUPABASE_URL || 'https://xsjjjchkkukujfldaqzs.supabase.co';
 const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_lJgxNXA6aRVXPag_H-Df9g_ErqoTveD';
+// The first test address now sends people to the real one, keeping the page they asked for.
+if (location.hostname === 'billiardxchange.kruiz4268.workers.dev') location.replace('https://billiardxchange.com' + location.pathname + location.search + location.hash);
 export const db = createClient(URL_, KEY);
 
 export const $ = s => document.querySelector(s);
