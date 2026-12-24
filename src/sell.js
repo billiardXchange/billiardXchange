@@ -2,15 +2,16 @@ import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, TOLTXT, hasQ, groups, val, i
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { addMedia, removeMedia } from './media.js';
 
-let L, uid, timer, tip = null, saving = Promise.resolve(), dirty = false;
+let L, uid, boss = false, timer, tip = null, saving = Promise.resolve(), dirty = false;
 const cents = v => { const n = Math.round(+v * 100); return v === '' || v == null || !isFinite(n) ? null : n; };
+const feeOf = () => L.feeSet ?? saleFee(L.p);
 const extraKeys = c => CATS[c].spec.slice(1);
 
 export function pickCategory(main) {
   main.innerHTML = `<div class="w sec"><h1>List an item</h1><p>What are you selling? You can save your listing as a draft and finish it later.</p><div class="cats">${Object.keys(CATS).map(c => `<button data-act="newlisting" data-c="${c}">${c}</button>`).join('')}</div></div>`;
 }
-export async function edit(main, id, user) {
-  uid = user.id; dirty = false; tip = null;
+export async function edit(main, id, user, admin) {
+  boss = admin; uid = user.id; dirty = false; tip = null;
   const r = await run(db.from('listings').select(LISTING).eq('id', id).maybeSingle());
   if (!r || r.seller_id !== uid) { main.innerHTML = '<div class="w sec"><h1>Listing not found</h1><a href="/account">Go to my locker</a></div>'; return; }
   L = shape(r); L.price = r.price_cents ? r.price_cents / 100 : ''; L.ship = r.ship_cents != null ? r.ship_cents / 100 : ''; L.ins = r.will_insure; L.esc = r.seller_pays_escrow;
@@ -52,17 +53,17 @@ function side() {
   if (simple || pick) L.esc = false; if (simple && L.cond === 'New') L.f = '';
   $('#areabox').hidden = L.deliv === 'ship'; $('#escbox').hidden = simple || pick; $('#f-esc').value = L.esc ? '1' : ''; $('#flawtext').hidden = simple && L.cond !== 'Good'; if (!L.f) $('#f-f').value = '';
   L.p = +L.price || 0; const own = !L.esc && !pick && L.p >= 200, mode = pick ? 'pickup' : L.esc ? 'esc' : own ? 'own' : 'flat';
-  once($('#shipbox'), mode, { pickup: '<h3>Local pickup only</h3><p>You and the buyer meet to hand over the item. Pick a public place, such as a pool hall.</p>', esc: '<h3>Shipping with BX Inspection</h3><p>You pay to ship the item to us. The buyer pays the insured shipping from us to them. We inspect condition, and we do not authenticate the item.</p>', flat: '<h3>Flat-rate shipping</h3><p>Items under $200 ship for $7.99, paid by the buyer.</p>',
-    own: `<h3>Your shipping charge</h3><p>At $200 and up, you set the amount the buyer pays. Insurance is required. If the buyer adds BX Inspection, you ship it to us instead and cover that shipping.</p><label>Shipping charge ($)<input id="f-ship" data-f="ship" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(L.ship)}"></label><label class="ck"><input type="checkbox" id="f-ins" data-f="ins" ${L.ins ? 'checked' : ''}>I will insure the package for the full sale price</label>` }[mode]);
+  once($('#shipbox'), mode, { pickup: '<h3>Local pickup only</h3><p>You and the buyer meet to hand over the item. Pick a public place, such as a pool hall.</p>', esc: '<h3>Shipping with BX Inspection</h3><p>You pay to ship the item to us. The buyer pays the insured shipping from us to them. We inspect condition, and we do not authenticate the item.</p>', flat: '<h3>Flat-rate shipping</h3><p>' + (L.shipSet != null ? `We set the shipping charge for this listing to ${usd(L.shipSet)}.` : 'Items under $200 ship for $7.99, paid by the buyer.') + '</p>',
+    own: `<h3>Your shipping charge</h3><p>At $200 and up, you set the amount the buyer pays. Insurance is required. If the buyer adds BX Inspection, you ship it to us instead and cover that shipping.</p>${L.shipSet != null ? `<p><b>We set the shipping charge for this listing to ${usd(L.shipSet)}.</b></p>` : `<label>Shipping charge ($)<input id="f-ship" data-f="ship" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(L.ship)}"></label>`}<label class="ck"><input type="checkbox" id="f-ins" data-f="ins" ${L.ins ? 'checked' : ''}>I will insure the package for the full sale price</label>` }[mode]);
   const fs = flawSlots(L), all = fs.length ? [...fs, ...extras(L.m.flaw).map(k => ({ k, lb: 'Another angle, optional' }))] : [];
   once($('#flawpics'), all.map(f => f.k).join() + has(L.m.flaw), all.length ? `<h3>Photos of each flaw</h3><p class="mute">Take a close-up in good light, and put a coin or ruler next to it for size. For a piece that does not roll straight, show the gap at its widest.</p><div class="shots">${all.map(f => shot('flaw', f.k, f.lb, L.m.flaw[f.k])).join('')}</div>` : '');
   const rs = rollSlots(L);
   once($('#rolls'), rs.map(f => f.k + f.lb).join() + has(L.m.roll), rs.length ? `<h3>Roll videos, optional</h3><p class="mute">A video helps your item sell. Film about 10 seconds of each piece rolling by itself on a flat surface. Get down at table level so the gap under it is easy to see.</p><div class="vids">${rs.map(f => vid('roll', f.k, f.lb, L.m.roll[f.k])).join('')}</div>` : '');
 
-  const todo = steps(), fee = saleFee(L.p) + (L.esc ? 200 : 0), noIv = !todo.some(s => s.iv);
+  const todo = steps(), fee = feeOf() + (L.esc ? 200 : 0), noIv = !todo.some(s => s.iv);
   const list = [...new Set(todo.map(s => s.sec))].map(sec => { const a = todo.filter(s => s.sec === sec), left = a.filter(s => !s.ok); return [sec, a.length - left.length, a.length, left[0]]; });
   const line = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
-  $('#side').innerHTML = `<h2>Ready for review?</h2><ul class="todo">${list.map(([t, k, n, s]) => `<li class="${s ? '' : 'ok'}">${s ? `<button type="button" class="jump" data-act="showstep" data-id="${s.id}">${t}${n > 1 ? `, ${k} of ${n}` : ''}</button>` : `${t}<span class="mute">done</span>`}</li>`).join('')}</ul><div class="sum">${line('Your price', usd(L.p))}${L.p > 2000 ? line('10% of the first $2,000', usd(200)) + line(`6% of the other ${usd(L.p - 2000)}`, usd(saleFee(L.p) - 200)) : line(L.p > 0 && L.p * .1 < MIN_FEE ? 'Selling fee, minimum' : 'Selling fee, 10%', usd(saleFee(L.p)))}${L.esc ? line('BX Inspection', usd(200)) : ''}<div class="tot"><span>You keep</span><span>${L.p > fee ? usd(L.p - fee) : usd(0)}</span></div></div>${!noIv ? '<p class="flaw"><b>Ivory cannot be sold here.</b> Items with any ivory parts are not allowed, however they are described.</p>' : ''}<button class="go" data-act="submit">Send for review</button><p class="mute" id="saved">${dirty ? 'Saving...' : 'Draft saved'}</p>`;
+  $('#side').innerHTML = `<h2>Ready for review?</h2><ul class="todo">${list.map(([t, k, n, s]) => `<li class="${s ? '' : 'ok'}">${s ? `<button type="button" class="jump" data-act="showstep" data-id="${s.id}">${t}${n > 1 ? `, ${k} of ${n}` : ''}</button>` : `${t}<span class="mute">done</span>`}</li>`).join('')}</ul><div class="sum">${line('Your price', usd(L.p))}${L.feeSet != null ? line('Selling fee, special rate', usd(L.feeSet)) : L.p > 2000 ? line('10% of the first $2,000', usd(200)) + line(`6% of the other ${usd(L.p - 2000)}`, usd(saleFee(L.p) - 200)) : line(L.p > 0 && L.p * .1 < MIN_FEE ? 'Selling fee, minimum' : 'Selling fee, 10%', usd(saleFee(L.p)))}${L.esc ? line('BX Inspection', usd(200)) : ''}<div class="tot"><span>You keep</span><span>${L.p > fee ? usd(L.p - fee) : usd(0)}</span></div></div>${!noIv ? '<p class="flaw"><b>Ivory cannot be sold here.</b> Items with any ivory parts are not allowed, however they are described.</p>' : ''}<button class="go" data-act="submit">Send for review</button>${boss ? `<button type="button" data-act="deal" data-id="${L.id}">Change fee or shipping</button>` : ''}<p class="mute" id="saved">${dirty ? 'Saving...' : 'Draft saved'}</p>`;
   placeTip();
 }
 
@@ -83,11 +84,11 @@ function steps() {
   if (!simple) add('Description', 'f-d', L.d.trim().length >= 40, L.d.trim() ? 'Write a little more' : 'Describe your item', 'One or two sentences is plenty. How does it play, and why are you selling it?');
   if (!simple || L.cond === 'Good') add('Flaws', 'f-f', L.f.trim(), 'List any flaws or repairs', 'If there are none, just write None.');
   for (const f of flawSlots(L)) add('Flaw photos', 'm-flaw-' + f.k.replace('.', '-'), L.m.flaw[f.k], `Add a photo of this flaw: ${low(f.lb)}`, 'Get up close, in good light.');
-  const fee = saleFee(L.p) + (L.esc ? 200 : 0);
+  const fee = feeOf() + (L.esc ? 200 : 0);
   add('Price', 'f-price', L.p >= 1 && L.p <= 100000 && L.p > fee, L.p > 100000 ? 'Lower the price' : L.p >= 1 ? 'Raise the price' : 'Set your price', L.p > 100000 ? 'The most you can ask is $100,000.' : L.p >= 1 ? `It has to be more than the ${usd(fee)} in fees.` : 'Type the amount in dollars.');
   if (L.deliv !== 'ship') add('Pickup area', 'f-area', L.area.trim().length > 2, 'Say where buyers can pick it up', 'City and state only. Do not put your address.');
   if (!L.esc && L.deliv !== 'pickup' && L.p >= WINDOW.OWN_SHIP) {
-    add('Shipping', 'f-ship', L.ship !== '' && +L.ship >= 0 && +L.ship <= 1000, 'Set your shipping charge', 'This is what the buyer pays you for shipping. Type 0 for free shipping.');
+    if (L.shipSet == null) add('Shipping', 'f-ship', L.ship !== '' && +L.ship >= 0 && +L.ship <= 1000, 'Set your shipping charge', 'This is what the buyer pays you for shipping. Type 0 for free shipping.');
     add('Shipping', 'f-ins', L.ins, 'Check this box about insurance', 'Items at $200 and up must be insured.');
   }
   const words = [['f-t', L.t], ['f-maker', L.maker], ['f-d', L.d], ['f-f', L.f], ...Object.entries(hasQ(L.c) ? L.q : {}).map(([k, v]) => ['q-' + k.replace('.', '-'), v]), ...extraKeys(L.c).map((k, i) => ['x' + i, L.extra[k]])];

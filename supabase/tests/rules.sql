@@ -100,4 +100,28 @@ update listings set details = details - 'b.wt' - 's0.dia' where id=:cue; select 
 update listings set details = details || '{"s0.dia":"12.75"}' where id=:cue; update listings set status='pending' where id=:cue;
 select pg_temp.eq('a cue can skip the optional questions', (select status from listings where id=:cue), 'pending'::listing_status);
 select pg_temp.eq('searching copes with skipped answers', (select count(*) >= 0 from find_cues('{}'::jsonb)), true);
+-- special fees and shipping: admins only (ana is an admin, bo is not)
+select pg_temp.fails(format('select set_deal(%s, 0, 0)', :chalk), 'Only an admin');
+update listings set status='draft' where id=:chalk;
+select pg_temp.fails(format('update listings set ship_set_cents=0 where id=%s', :chalk), 'Only an admin');
+insert into listings (category, ship_set_cents) values ('Chalk', 0) returning id as sneaky \gset
+select pg_temp.eq('nor on a new listing', (select ship_set_cents from listings where id=:sneaky), null::integer);
+update listings set status='pending' where id=:chalk;
+select pg_temp.fails(format('insert into listing_fees (listing_id, fee_cents) values (%s, 0)', :chalk), 'permission denied');
+set test.uid = :'ana';
+select pg_temp.eq('ana is an admin', is_admin(), true);
+select pg_temp.fails(format('select set_deal(%s, 30000, null)', :chalk), 'less than the price');
+select pg_temp.fails(format('select set_deal(%s, -1, null)', :chalk), 'check constraint');
+select set_deal(:chalk, 0, 500);
+select pg_temp.eq('an admin sets both', (select fee_cents||'/'||ship_set_cents from listing_fees join listings on id=listing_id where id=:chalk), '0/500');
+select pg_temp.eq('without changing the status', (select status from listings where id=:chalk), 'pending'::listing_status);
+set test.uid = :'bo';
+select pg_temp.eq('the seller sees the fee', (select fee_cents from listing_fees where listing_id=:chalk), 0);
+update listings set status='draft' where id=:chalk; update listings set price_cents=200 where id=:chalk; update listings set status='pending' where id=:chalk;
+select pg_temp.eq('no fee allows a low price', (select status from listings where id=:chalk), 'pending'::listing_status);
+set role anon; set test.uid = '';
+select pg_temp.eq('visitors never see fees', (select count(*) from listing_fees), 0::bigint);
+select pg_temp.fails(format('select set_deal(%s, 0, 0)', :chalk), 'permission denied');
+reset role; set role authenticated; set test.uid = :'ana'; select set_deal(:chalk, null, null);
+select pg_temp.eq('blank goes back to normal', (select count(*) from listing_fees), 0::bigint);
 \echo ALL RULES PASS

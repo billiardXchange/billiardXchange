@@ -1,5 +1,5 @@
 import './style.css'; import './site.css';
-import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory } from './rules.js';
+import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory, saleFee } from './rules.js';
 import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { cover, card, details, flaws, videos, photos, condText, shipping, pickup, heart } from './views.js';
@@ -62,7 +62,7 @@ const V = {
     page(l.t, `<a href="/">Back to all gear</a><div class="two"><div class="stack"><div class="pic" id="big">${cover(l)}</div><div class="thumbs">${ph.map((p, i) => `<button data-act="shot" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-pressed="${!i}" aria-label="${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button>`).join('')}</div><p class="mute" id="cap">${esc(ph[0]?.t)}</p>${vs ? `<h2>Videos</h2>${vs}` : ''}<h2>Details</h2>${details(l)}<p class="pre">${esc(l.d)}</p></div>
 <div class="stack stick"><div class="row"><span class="tag">${esc(l.cond)}</span><span class="mute">${condText(l)}</span></div><h1 class="lt">${esc(l.t)}</h1><div><span class="price big">${usd(l.p)}</span> <span class="mute">${shipping(l)}</span>${l.deliv === 'ship' ? '' : `<p>${esc(pickup(l))}</p>`}</div>
 ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold' ? '' : ' Only the seller and our team can see this.'}</p>`}${mine && r.status !== 'sold' ? `<a class="btn" href="/sell/${l.id}">Edit listing</a>` : r.status === 'live' ? `<div class="box"><b>Buying opens soon</b><p>Save this item and check back. Checkout is not open yet.</p><div><button class="go" data-act="save" data-id="${l.id}" data-word="1" aria-pressed="${saved.has(l.id)}">${saved.has(l.id) ? 'Saved' : 'Save item'}</button></div></div>` : ''}
-<div class="box"><h3>Disclosed flaws</h3>${flaws(l)}</div><div><h3><a href="/seller/${esc(l.seller.handle)}">${esc(l.seller.display_name)}</a></h3><span class="mute">@${esc(l.seller.handle)}${l.seller.location ? ', ' + esc(l.seller.location) : ''}</span></div></div></div>`);
+${admin && r.status !== 'sold' ? deal(l) : ''}<div class="box"><h3>Disclosed flaws</h3>${flaws(l)}</div><div><h3><a href="/seller/${esc(l.seller.handle)}">${esc(l.seller.display_name)}</a></h3><span class="mute">@${esc(l.seller.handle)}${l.seller.location ? ', ' + esc(l.seller.location) : ''}</span></div></div></div>`);
   },
   async seller(handle, ok) {
     const p = await run(db.from('profiles').select().eq('handle', handle).maybeSingle()); if (!ok()) return;
@@ -73,7 +73,7 @@ ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold
   async sell(id, ok) {
     if (!user) return signIn();
     document.title = 'Sell | BilliardXchange'; if (!id) return sell.pickCategory(main);
-    await sell.edit(main, id, user); if (!ok()) return;
+    await sell.edit(main, id, user, admin); if (!ok()) return;
   },
   async account(_, ok) {
     if (!user) return signIn();
@@ -90,7 +90,7 @@ ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold
       const fl = [...odd(l)]; if (nat(l)) fl.push('Natural material is listed. The seller could not identify it. Look closely at the photos: ivory cannot be listed.');
       if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
       if (l.row.seller_pays_escrow) fl.push('The seller is paying for BX Inspection.'); const own = l.row.seller_id === user.id;
-      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, ${esc([shipping(l), pickup(l)].filter(Boolean).join('. '))}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
+      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, ${esc([shipping(l), pickup(l)].filter(Boolean).join('. '))}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${admin ? deal(l) : ''}${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
   },
   signin() {
     if (user) return go('/account');
@@ -111,6 +111,8 @@ async function route() {
 }
 const ask = (h, body, btn, fn) => { dlg.innerHTML = `<form><h2 id="dt">${h}</h2>${body}<div class="row"><button class="go">${btn}</button><button type="button" data-act="close">Cancel</button></div></form>`;
   dlg.querySelector('form').onsubmit = async e => { e.preventDefault(); e.stopPropagation(); try { await fn(); dlg.close(); } catch (x) { toast(friendly(x)); } }; dlg.showModal(); };
+// Admins can give one listing its own selling fee or shipping charge.
+const deal = l => `<div class="box"><b>Admin only</b><span>Selling fee: ${usd(l.feeSet ?? saleFee(l.p))}${l.feeSet != null ? ', set by you' : ''}</span><span>Shipping: ${l.shipSet != null ? usd(l.shipSet) + ', set by you' : 'normal'}</span><div><button data-act="deal" data-id="${l.id}">Change fee or shipping</button></div></div>`;
 const setStatus = (id, status, more = {}) => run(db.from('listings').update({ status, ...more }).eq('id', id).select('id').single());
 
 const A = {
@@ -140,6 +142,10 @@ const A = {
   remove(b) { ask('Remove this listing?', '<p>It comes off the site. You can edit it and send it for review again later.</p>', 'Remove', async () => { await setStatus(b.dataset.id, 'removed'); route(); }); },
   async approve(b) { await setStatus(b.dataset.id, 'live'); toast('Approved. The listing is live.'); return route(); },
   fix(b) { ask('Ask for changes', '<label>What should the seller fix?<textarea id="note" required maxlength="1000"></textarea></label>', 'Send to seller', async () => { await setStatus(b.dataset.id, 'fixes', { reviewer_note: $('#note').value }); toast('Sent back to the seller.'); route(); }); },
+  async deal(b) {
+    await sell.flush(); const l = shape(await run(db.from('listings').select(LISTING).eq('id', b.dataset.id).single())), c = id => $(id).value.trim() === '' ? null : Math.round(+$(id).value * 100);
+    ask('Change fee or shipping', `<p>Only for this listing. Leave a box blank to use the normal amount.</p><label>Selling fee ($)<input id="d-fee" type="number" min="0" step="0.01" inputmode="decimal" value="${l.feeSet ?? ''}" placeholder="Normal: ${usd(saleFee(l.p))}"><span class="mute" style="font-weight:400">Type 0 for no fee.</span></label><label>Shipping the buyer pays ($)<input id="d-ship" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${l.shipSet ?? ''}" placeholder="Normal"><span class="mute" style="font-weight:400">Type 0 for free shipping.</span></label>`, 'Save', async () => { await run(db.rpc('set_deal', { listing: l.id, fee_cents: c('#d-fee'), ship_cents: c('#d-ship') })); toast('Saved.'); route(); });
+  },
   async signout() { await db.auth.signOut(); await whoAmI(null); go('/'); },
   forgot() { ask('Reset your password', `<label>Email<input id="r-email" type="email" required value="${esc($('#a-email').value)}"></label>`, 'Send link', async () => { await run(db.auth.resetPasswordForEmail($('#r-email').value, { redirectTo: location.origin + '/reset' })); toast('If that email has an account, a link is on its way.'); }); },
   ...sell.actions, submit: b => sell.actions.submit(b, go)

@@ -4,9 +4,9 @@ import { usd } from './lib.js';
 export const cover = l => { const p = l.m.photo.p0 || Object.values(l.m.photo)[0]; return p ? `<img src="${esc(p.url)}" alt="${esc(l.t || 'Listing photo')}" loading="lazy">` : ''; };
 export const heart = (l, saved) => `<button class="heart" data-act="save" data-id="${l.id}" aria-pressed="${saved.has(l.id)}" aria-label="Save ${esc(l.t)}"><svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-2 4.2 4.2 0 0 1 8 2c0 6-8 11-8 11z"/></svg></button>`;
 export const card = (l, saved) => `<article class="card"><a href="/listing/${l.id}"><div class="pic">${cover(l)}</div><div class="row sp"><span class="price">${usd(l.p)}</span><span class="tag">${esc(l.cond)}</span></div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller?.display_name)}</span>${l.deliv === 'ship' ? '' : `<span class="mute">${esc(pickup(l))}</span>`}</a>${heart(l, saved)}</article>`;
-const postage = l => l.row.seller_pays_escrow ? 'insured shipping, set at checkout' : l.p < 200 ? '$7.99 flat-rate shipping' : `${usd((l.row.ship_cents || 0) / 100)} insured shipping`;
+const postage = l => l.shipSet === 0 ? 'free shipping' : l.shipSet ? `${usd(l.shipSet)} shipping` : l.row.seller_pays_escrow ? 'insured shipping, set at checkout' : l.p < 200 ? '$7.99 flat-rate shipping' : `${usd((l.row.ship_cents || 0) / 100)} insured shipping`;
 
-export const shipping = l => l.deliv === 'pickup' ? '' : 'plus ' + postage(l);
+export const shipping = l => l.deliv === 'pickup' ? '' : l.shipSet === 0 ? 'with free shipping' : 'plus ' + postage(l);
 export const pickup = l => l.deliv === 'ship' ? '' : `Local pickup${l.deliv === 'pickup' ? ' only' : ' available'} in ${l.area}`;
 const dl = a => `<dl>${a.map(([k, v, bad]) => `<div><dt>${esc(k)}</dt><dd ${bad ? 'class="flaw"' : ''}>${esc(v)}</dd></div>`).join('')}</dl>`;
 export const details = l => (nat(l) ? '<p><b>About natural material:</b> The exact material has not been identified. BilliardXchange does not test or verify it.</p>' : '')
