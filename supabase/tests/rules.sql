@@ -11,6 +11,8 @@ end $$;
 create function pg_temp.eq(name text, got anyelement, want anyelement) returns void language plpgsql as $$
 begin if got is distinct from want then raise exception '%: got %, want %', name, got, want; end if; raise notice 'ok   %', name; end $$;
 
+grant execute on function pg_temp.fails(text,text), pg_temp.eq(text,anyelement,anyelement) to public;
+
 \set ana 'aaaaaaaa-0000-0000-0000-000000000001'
 \set bo  'bbbbbbbb-0000-0000-0000-000000000002'
 \set rev 'cccccccc-0000-0000-0000-000000000003'

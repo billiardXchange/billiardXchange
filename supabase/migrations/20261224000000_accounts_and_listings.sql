@@ -218,6 +218,11 @@ grant insert, update on public.listings to authenticated;
 grant insert, delete on public.listing_media to authenticated;
 grant select, insert, delete on public.saves, public.follows to authenticated;
 
+-- Spelled out because this project does not grant access to new tables automatically.
+grant execute on function public.is_staff(), public.can_edit_listing(bigint), public.selling_fee_cents(integer),
+  public.mentions_ivory(text), public.listing_problems(public.listings) to anon, authenticated, service_role;
+grant select, insert, update, delete on public.profiles, public.staff, public.listings, public.listing_media, public.saves, public.follows to service_role;
+
 create policy "profiles are public" on public.profiles for select using (true);
 create policy "edit own profile" on public.profiles for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
 

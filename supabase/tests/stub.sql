@@ -10,3 +10,5 @@ create function storage.foldername(name text) returns text[] language sql immuta
 $$ select (string_to_array(name,'/'))[1:cardinality(string_to_array(name,'/'))-1] $$;
 grant usage on schema auth, storage, public to anon, authenticated;
 grant select, insert, update, delete on storage.objects to authenticated; grant usage on all sequences in schema storage to authenticated;
+-- Match a project with automatic access turned off.
+alter default privileges revoke execute on functions from public;
