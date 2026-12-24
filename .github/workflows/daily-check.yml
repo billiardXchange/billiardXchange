@@ -1,0 +1,17 @@
+# Looks up one listing a day, as a visitor would. Keeps the free database awake, and GitHub emails
+# the repository owner if it stops answering. The key is the public one the website already uses.
+name: Daily database check
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail-with-body -sS --retry 4 --retry-all-errors --retry-delay 20 "$URL/rest/v1/listings?select=id&limit=1" -H "apikey: $KEY"
+        env:
+          URL: https://xsjjjchkkukujfldaqzs.supabase.co
+          KEY: sb_publishable_lJgxNXA6aRVXPag_H-Df9g_ErqoTveD
