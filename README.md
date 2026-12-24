@@ -38,7 +38,7 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - Joint: joint material, pin type, pin material.
 - Each shaft: material (maple, kielwood, carbon fiber, or other), weight, length, tip diameter, tip type, ferrule material, rolls straight, scratches, dents.
 - If a piece does not roll straight: is it just joint lift? For shafts, if not, is it just tip lift?
-- A photo of every disclosed flaw. A roll video of each piece. An optional 30-second item video.
+- A photo of every disclosed flaw. Videos are optional, up to 30 seconds each: one of the item, and one of each piece rolling.
 - Ivory cannot be listed. "Natural material" is for parts nobody can identify. Sellers are not asked about ivory. The site blocks listings that mention it, and reviewers check photos.
 
 ### Repairs
@@ -49,7 +49,6 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - When the seller requests escrow, the seller pays the $200.
 - The 10%/6% selling fee also applies to escrow sales.
 - Buyers can add escrow at $200 and up.
-- Roll videos are required at $200 and up, optional below.
 - Buyers have 3 days after delivery to report a problem. On escrow orders, only shipping damage, wrong item, or a mismatch with the inspection report.
 - Repair cut starts at 15%. Escrow shipping shows a $30 placeholder; use live carrier rates on the real site.
 

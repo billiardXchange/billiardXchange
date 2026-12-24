@@ -1,5 +1,6 @@
 -- Chalk and tips get a short form, and any listing can offer local pickup.
 -- Sellers are no longer asked whether every part is free of ivory. Mentions of ivory are still blocked.
+-- Videos are always optional.
 -- Safe to run more than once. Existing listings stay as they are: shipping only.
 alter table public.listings add column if not exists delivery text not null default 'ship' check (delivery in ('ship','both','pickup'));
 alter table public.listings add column if not exists pickup_area text not null default '' check (char_length(pickup_area) <= 60);
@@ -60,8 +61,6 @@ begin
         elsif piece <> 'b' and d->>(piece||'.jl') = 'No' and coalesce(d->>(piece||'.tl'),'') not in ('Yes','No') then out := out || (piece||'.tl');
         end if;
       end if;
-      if l.price_cents >= 20000 and not exists (select 1 from public.listing_media m where m.listing_id = l.id and m.kind = 'roll' and m.slot = piece) then
-        out := out || ('roll video '||piece); end if;
     end loop;
   end if;
   if trim(l.flaws) <> '' and l.flaws !~* '^\s*(none|n/a|nothing|no (flaws|issues|damage|repairs|changes))\M'

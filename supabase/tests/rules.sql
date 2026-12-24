@@ -32,7 +32,7 @@ select pg_temp.fails(format('insert into staff values (%L)', :'ana'), 'permissio
 update listings set maker='Test', condition='Good', description=repeat('d',45), flaws='None', price_cents=25000, ship_cents=1500, will_insure=true,
   details='{"n":"1","jp":"No","jm":"Phenolic","pin":"Radial","s0.wt":"4","s0.len":"29","s0.dia":"12.75","s0.tip":"Moori Medium","s0.fer":"Aegis","s0.str":"No","s0.jl":"Yes","s0.scr":"No","s0.dent":"No"}' where id=:lid;
 insert into listing_media (listing_id, kind, slot, path) select :lid, 'photo', 'p'||i, :'ana'||'/'||:lid||'/'||i from generate_series(1,4) i;
-select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'flaw photo s0.str, roll video s0');
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'flaw photo s0.str');
 insert into listing_media (listing_id, kind, slot, path) values (:lid,'flaw','s0.str',:'ana'||'/'||:lid||'/f');
 select pg_temp.fails(format('insert into listing_media (listing_id,kind,slot,path,seconds) values (%s,''roll'',''s0'',%L,31)', :lid, :'ana'||'/'||:lid||'/r'), 'seconds');
 insert into listing_media (listing_id, kind, slot, path, seconds) values (:lid,'roll','s0',:'ana'||'/'||:lid||'/r',10);

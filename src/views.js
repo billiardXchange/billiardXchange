@@ -23,4 +23,3 @@ export const videoList = l => [{ x: l.m.video.main, lb: 'Seller video' }, ...rol
 export const videos = l => { const a = videoList(l); return a.length ? `<div class="vids">${a.map(v => `<div><div class="vid"><video controls playsinline preload="metadata" src="${esc(v.x.url)}" aria-label="${esc(v.lb)}"></video></div><span class="mute">${esc(v.lb)}</span></div>`).join('')}</div>` : ''; };
 export const photos = l => CATS[l.c].shots.map((t, i) => ({ t, x: l.m.photo['p' + i] })).filter(p => p.x);
 export const condText = l => condOf(l.c)[l.cond] || '';
-export const needsRoll = l => hasQ(l.c) && l.p >= 200;

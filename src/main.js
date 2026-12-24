@@ -2,7 +2,7 @@ import './style.css'; import './site.css';
 import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory } from './rules.js';
 import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
-import { cover, card, details, flaws, videos, photos, condText, needsRoll, shipping, pickup, heart } from './views.js';
+import { cover, card, details, flaws, videos, photos, condText, shipping, pickup, heart } from './views.js';
 import { spec, drawer, change, drop, filterBar } from './filters.js';
 import * as sell from './sell.js';
 

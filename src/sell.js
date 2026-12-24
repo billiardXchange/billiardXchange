@@ -1,8 +1,8 @@
-import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, TOLTXT, hasQ, groups, val, need, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, WINDOW } from './rules.js';
+import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, WINDOW } from './rules.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { addMedia, removeMedia } from './media.js';
 
-let L, uid, timer, saving = Promise.resolve(), dirty = false;
+let L, uid, timer, tip = null, saving = Promise.resolve(), dirty = false;
 const cents = v => { const n = Math.round(+v * 100); return v === '' || v == null || !isFinite(n) ? null : n; };
 const extraKeys = c => CATS[c].spec.slice(1);
 
@@ -10,7 +10,7 @@ export function pickCategory(main) {
   main.innerHTML = `<div class="w sec"><h1>List an item</h1><p>What are you selling? You can save your listing as a draft and finish it later.</p><div class="cats">${Object.keys(CATS).map(c => `<button data-act="newlisting" data-c="${c}">${c}</button>`).join('')}</div></div>`;
 }
 export async function edit(main, id, user) {
-  uid = user.id; dirty = false;
+  uid = user.id; dirty = false; tip = null;
   const r = await run(db.from('listings').select(LISTING).eq('id', id).maybeSingle());
   if (!r || r.seller_id !== uid) { main.innerHTML = '<div class="w sec"><h1>Listing not found</h1><a href="/account">Go to my locker</a></div>'; return; }
   L = shape(r); L.price = r.price_cents ? r.price_cents / 100 : ''; L.ship = r.ship_cents != null ? r.ship_cents / 100 : ''; L.ins = r.will_insure; L.esc = r.seller_pays_escrow;
@@ -32,7 +32,7 @@ function draw(main) {
 <label>${SIMPLE(c) ? 'Description, optional' : 'Description'}<textarea id="f-d" data-f="d" maxlength="5000">${esc(L.d)}</textarea></label>
 <label id="flawtext">${hasQ(c) ? 'Repairs, changes, or anything else' : 'Flaws, repairs, or changes'}<textarea id="f-f" data-f="f" maxlength="3000" placeholder="Write None if there are none">${esc(L.f)}</textarea><span class="mute" style="font-weight:400">List everything, and add a photo of each flaw. If an inspection finds an issue you left out, the buyer can ask for a lower price or decline the item, and you cover the return shipping.</span></label><div class="stack" id="flawpics"></div>
 <h2>Price and shipping</h2><div class="form"><label>Price ($)<input id="f-price" data-f="price" type="number" min="1" max="100000" step="0.01" inputmode="decimal" value="${esc(L.price)}"></label><label>How can the buyer get it?<select id="f-deliv" data-f="deliv">${opts(Object.entries(DELIVERY), L.deliv)}</select></label><label id="areabox">Pickup area<input id="f-area" data-f="area" maxlength="60" value="${esc(L.area)}" placeholder="City and state only, not your address"></label><label id="escbox">BX Escrow<select id="f-esc" data-f="esc">${opts([['', 'Leave it up to the buyer'], ['1', 'Include it, I pay the $200']], L.esc ? '1' : '')}</select></label><div class="full box" id="shipbox"></div></div></form><div class="box stick" id="side"></div></div></div>`;
-  media(); if (hasQ(c)) questions(); side();
+  media(); if (hasQ(c)) questions(); side(); new ResizeObserver(placeTip).observe($('#lf'));
 }
 function media() {
   $('#photos').innerHTML = CATS[L.c].shots.map((s, i) => shot('photo', 'p' + i, SIMPLE(L.c) && i ? s + ', optional' : s, L.m.photo['p' + i])).join('');
@@ -56,17 +56,62 @@ function side() {
     own: `<h3>Your shipping charge</h3><p>At $200 and up, you set the amount the buyer pays. Insurance is required. If the buyer adds BX Escrow, you ship it to us instead and cover that shipping.</p><label>Shipping charge ($)<input id="f-ship" data-f="ship" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(L.ship)}"></label><label class="ck"><input type="checkbox" id="f-ins" data-f="ins" ${L.ins ? 'checked' : ''}>I will insure the package for the full sale price</label>` }[mode]);
   const fs = flawSlots(L), all = fs.length ? [...fs, ...extras(L.m.flaw).map(k => ({ k, lb: 'Another angle, optional' }))] : [];
   once($('#flawpics'), all.map(f => f.k).join() + has(L.m.flaw), all.length ? `<h3>Photos of each flaw</h3><p class="mute">Take a close-up in good light, and put a coin or ruler next to it for size. For a piece that does not roll straight, show the gap at its widest.</p><div class="shots">${all.map(f => shot('flaw', f.k, f.lb, L.m.flaw[f.k])).join('')}</div>` : '');
-  const rs = rollSlots(L), must = L.p >= WINDOW.ROLL_FROM;
-  once($('#rolls'), must + rs.map(f => f.k + f.lb).join() + has(L.m.roll), `<h3>Roll videos, ${must ? 'required' : 'optional'}</h3><p class="mute">Film about 10 seconds of each piece rolling by itself on a flat surface. Get down at table level so the gap under it is easy to see.${must ? '' : ' Required at $200 and up.'}</p><div class="vids">${rs.map(f => vid('roll', f.k, f.lb, L.m.roll[f.k])).join('')}</div>`);
+  const rs = rollSlots(L);
+  once($('#rolls'), rs.map(f => f.k + f.lb).join() + has(L.m.roll), rs.length ? `<h3>Roll videos, optional</h3><p class="mute">A video helps your item sell. Film about 10 seconds of each piece rolling by itself on a flat surface. Get down at table level so the gap under it is easy to see.</p><div class="vids">${rs.map(f => vid('roll', f.k, f.lb, L.m.roll[f.k])).join('')}</div>` : '');
 
-  const shots = simple ? 1 : CATS[L.c].shots.length, n = Object.keys(L.m.photo).length, q = hasQ(L.c) ? need(L.c, L.q) : [], m = q.filter(f => val(L.q, f)).length + extraKeys(L.c).filter(k => (L.extra[k] || '').trim()).length, T = q.length + extraKeys(L.c).length;
-  const fee = saleFee(L.p) + (L.esc ? 200 : 0), noIv = !ivory(L) && !ivory({ t: L.maker, d: Object.values(L.extra).join(' ') });
-  const list = [['Title', L.t.trim().length > 7], ['Maker', !!L.maker.trim()], ['Condition', !!L.cond], [`Photos, ${Math.min(n, shots)} of ${shots}`, n >= shots], [`Details, ${m} of ${T}`, m === T],
-    ...(rs.length && must ? [[`Roll videos, ${rs.filter(f => L.m.roll[f.k]).length} of ${rs.length}`, rs.every(f => L.m.roll[f.k])]] : []), ...(simple ? [] : [['Description of 40 characters or more', L.d.trim().length >= 40]]), ...(simple && L.cond !== 'Good' ? [] : [['Flaws disclosed', !!L.f.trim()]]), ...(L.deliv === 'ship' ? [] : [['Pickup area', L.area.trim().length > 2]]),
-    ...(fs.length ? [[`Flaw photos, ${fs.filter(f => L.m.flaw[f.k]).length} of ${fs.length}`, fs.every(f => L.m.flaw[f.k])]] : []), ...(noIv ? [] : [['Remove any mention of ivory', false]]),
-    ['Price', L.p >= 1 && L.p <= 100000 && L.p > fee], ...(own ? [['Shipping charge and insurance', L.ship !== '' && +L.ship >= 0 && +L.ship <= 1000 && L.ins]] : [])];
+  const todo = steps(), fee = saleFee(L.p) + (L.esc ? 200 : 0), noIv = !todo.some(s => s.iv);
+  const list = [...new Set(todo.map(s => s.sec))].map(sec => { const a = todo.filter(s => s.sec === sec), left = a.filter(s => !s.ok); return [sec, a.length - left.length, a.length, left[0]]; });
   const line = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
-  $('#side').innerHTML = `<h2>Ready for review?</h2><ul class="todo">${list.map(([t, k]) => `<li class="${k ? 'ok' : ''}">${t}${k ? '<span class="mute">done</span>' : ''}</li>`).join('')}</ul><div class="sum">${line('Your price', usd(L.p))}${L.p > 2000 ? line('10% of the first $2,000', usd(200)) + line(`6% of the other ${usd(L.p - 2000)}`, usd(saleFee(L.p) - 200)) : line('Selling fee, 10%', usd(saleFee(L.p)))}${L.esc ? line('BX Escrow', usd(200)) : ''}<div class="tot"><span>You keep</span><span>${L.p > fee ? usd(L.p - fee) : usd(0)}</span></div></div>${!noIv ? '<p class="flaw"><b>Ivory cannot be sold here.</b> Items with any ivory parts are not allowed, however they are described.</p>' : ''}<button class="go" data-act="submit" ${list.every(x => x[1]) ? '' : 'disabled'}>Send for review</button><p class="mute" id="saved">${dirty ? 'Saving...' : 'Draft saved'}</p>`;
+  $('#side').innerHTML = `<h2>Ready for review?</h2><ul class="todo">${list.map(([t, k, n, s]) => `<li class="${s ? '' : 'ok'}">${s ? `<button type="button" class="jump" data-act="showstep" data-id="${s.id}">${t}${n > 1 ? `, ${k} of ${n}` : ''}</button>` : `${t}<span class="mute">done</span>`}</li>`).join('')}</ul><div class="sum">${line('Your price', usd(L.p))}${L.p > 2000 ? line('10% of the first $2,000', usd(200)) + line(`6% of the other ${usd(L.p - 2000)}`, usd(saleFee(L.p) - 200)) : line('Selling fee, 10%', usd(saleFee(L.p)))}${L.esc ? line('BX Escrow', usd(200)) : ''}<div class="tot"><span>You keep</span><span>${L.p > fee ? usd(L.p - fee) : usd(0)}</span></div></div>${!noIv ? '<p class="flaw"><b>Ivory cannot be sold here.</b> Items with any ivory parts are not allowed, however they are described.</p>' : ''}<button class="go" data-act="submit">Send for review</button><p class="mute" id="saved">${dirty ? 'Saving...' : 'Draft saved'}</p>`;
+  placeTip();
+}
+
+// Everything a listing needs, in the order it appears on the page. Each step names its field and says what to do in plain words.
+function steps() {
+  const out = [], simple = SIMPLE(L.c), add = (sec, id, ok, t, h = '') => out.push({ sec, id, ok: !!ok, t, h }), low = s => s[0].toLowerCase() + s.slice(1);
+  add('Title, maker, and condition', 'f-t', L.t.trim().length > 7, 'Give it a title', 'Write the maker, the model, and what it is. Use at least 8 letters.');
+  add('Title, maker, and condition', 'f-maker', L.maker.trim(), 'Tell us who made it', 'If you are not sure, write Unknown.');
+  add('Title, maker, and condition', 'f-cond', L.cond, 'Choose the condition', 'Tap the box and pick the one that fits best.');
+  const ph = Object.keys(L.m.photo).length, shots = CATS[L.c].shots;
+  if (simple) add('Photos', 'm-photo-p0', ph, 'Add a photo', 'Tap the box to take a photo or pick one from your phone.');
+  else shots.forEach((s, i) => add('Photos', 'm-photo-p' + i, L.m.photo['p' + i], `Add a photo: ${low(s)}`, 'Tap the box to take a photo or pick one from your phone.'));
+  if (hasQ(L.c)) for (const g of groups(L.c, L.q)) for (const f of g.f) if (!f.x) {
+    const v = val(L.q, f), num = f.t === 'num';
+    add('Details', 'q-' + f.k.replace('.', '-'), num ? /^\d{1,3}(\.\d+)?$/.test(v) : v, `${g.t}: ${low(f.l)}`, f.t === 'yn' ? 'Choose Yes or No.' : f.t === 'sel' ? 'Tap the box and pick one.' : num ? 'Measure it and type just the number.' : /T$/.test(f.k) ? 'A few words is fine.' : 'Pick one or type your own. If you are not sure, write Unknown.');
+  }
+  extraKeys(L.c).forEach((k, i) => add('Details', 'x' + i, (L.extra[k] || '').trim(), `Fill in: ${low(k)}`, 'If you are not sure, write Unknown.'));
+  if (!simple) add('Description', 'f-d', L.d.trim().length >= 40, L.d.trim() ? 'Write a little more' : 'Describe your item', 'One or two sentences is plenty. How does it play, and why are you selling it?');
+  if (!simple || L.cond === 'Good') add('Flaws', 'f-f', L.f.trim(), 'List any flaws or repairs', 'If there are none, just write None.');
+  for (const f of flawSlots(L)) add('Flaw photos', 'm-flaw-' + f.k.replace('.', '-'), L.m.flaw[f.k], `Add a photo of this flaw: ${low(f.lb)}`, 'Get up close, in good light.');
+  const fee = saleFee(L.p) + (L.esc ? 200 : 0);
+  add('Price', 'f-price', L.p >= 1 && L.p <= 100000 && L.p > fee, L.p > 100000 ? 'Lower the price' : L.p >= 1 ? 'Raise the price' : 'Set your price', L.p > 100000 ? 'The most you can ask is $100,000.' : L.p >= 1 ? `It has to be more than the ${usd(fee)} in fees.` : 'Type the amount in dollars.');
+  if (L.deliv !== 'ship') add('Pickup area', 'f-area', L.area.trim().length > 2, 'Say where buyers can pick it up', 'City and state only. Do not put your address.');
+  if (!L.esc && L.deliv !== 'pickup' && L.p >= WINDOW.OWN_SHIP) {
+    add('Shipping', 'f-ship', L.ship !== '' && +L.ship >= 0 && +L.ship <= 1000, 'Set your shipping charge', 'This is what the buyer pays you for shipping. Type 0 for free shipping.');
+    add('Shipping', 'f-ins', L.ins, 'Check this box about insurance', 'Items at $200 and up must be insured.');
+  }
+  const words = [['f-t', L.t], ['f-maker', L.maker], ['f-d', L.d], ['f-f', L.f], ...Object.entries(hasQ(L.c) ? L.q : {}).map(([k, v]) => ['q-' + k.replace('.', '-'), v]), ...extraKeys(L.c).map((k, i) => ['x' + i, L.extra[k]])];
+  const bad = words.find(([id, v]) => ivory({ t: v || '' }) && $('#' + id));
+  if (bad) out.push({ sec: 'Remove the word ivory', id: bad[0], ok: false, iv: true, t: 'Take out the word ivory', h: 'Ivory cannot be sold here.' });
+  return out;
+}
+// The pop-up that points at one field at a time.
+function placeTip() {
+  const form = $('#lf'); if (!form) return;
+  form.querySelectorAll('.here').forEach(x => x.classList.remove('here')); let el = $('#tip');
+  if (!tip) { el?.remove(); return; }
+  const all = steps(), i = all.findIndex(s => s.id === tip && !s.ok), s = all[i], left = all.filter(x => !x.ok), field = $('#' + tip);
+  if (!field) { if (left[0]) { tip = left[0].id; placeTip(); } else { tip = null; el?.remove(); } return; }
+  if (!el) { el = document.createElement('div'); el.id = 'tip'; el.setAttribute('role', 'status'); form.append(el); }
+  const more = left.length - (s ? 1 : 0);
+  once(el, [tip, s?.t, more].join('|'), `<b>${esc(s ? s.t : left.length ? 'Got it' : 'You are all set')}</b><p>${esc(s ? s.h : left.length ? 'Tap Next to keep going.' : 'Everything is filled in.')}</p><div class="tipbar">${left.length ? (more ? `<button type="button" class="go" data-act="nextstep">${s ? 'Skip for now' : 'Next'}</button>` : '') : '<button type="button" class="go" data-act="submit">Send for review</button>'}<span>${left.length === 1 && s ? 'Last one' : left.length ? `${left.length} left` : ''}</span><button type="button" data-act="closetip">Close</button></div>`);
+  const box = field.closest('label') || field; box.classList.add('here');
+  const a = box.getBoundingClientRect(), f = form.getBoundingClientRect(), x = Math.max(0, Math.min(a.left - f.left, f.width - el.offsetWidth));
+  el.style.left = x + 'px'; el.style.top = a.bottom - f.top + 14 + 'px'; el.style.setProperty('--arrow', Math.min(a.left - f.left - x + 22, el.offsetWidth - 34) + 'px');
+}
+function showStep(id) {
+  tip = id; placeTip(); const field = $('#' + tip); if (!field) return;
+  field.focus({ preventScroll: true }); (field.closest('label') || field).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 const later = () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => flush().catch(e => { $('#saved') && ($('#saved').textContent = 'Not saved'); toast('Your last change was not saved. ' + friendly(e)); }), 700); };
 export function flush() {
@@ -97,7 +142,11 @@ export async function onFile(t) {
 export const actions = {
   async rmmedia(b) { const { kind, slot } = b.dataset; await removeMedia(L.m[kind][slot]); delete L.m[kind][slot]; media(); side(); },
   copyshaft(b) { for (const k of Object.keys(L.q)) if (k.startsWith('s0.') && !/(scrT|dentT)$/.test(k)) L.q['s' + b.dataset.i + k.slice(2)] = L.q[k]; questions(); later(); side(); toast('Copied. Change anything that is different.'); },
+  showstep(b) { showStep(b.dataset.id); },
+  closetip() { tip = null; placeTip(); },
+  nextstep() { const all = steps(), i = all.findIndex(s => s.id === tip), s = all.slice(i + 1).find(s => !s.ok) || all.find(s => !s.ok); if (s) showStep(s.id); },
   async submit(b, go) {
+    const miss = steps().find(s => !s.ok); if (miss) { showStep(miss.id); return; }
     b.disabled = true;
     try {
       // Photos of flaws that are no longer listed should not go public.

@@ -48,6 +48,6 @@ const ivory=l=>/ivory/i.test([l.t,l.d,l.f,...Object.values(l.q||{})].join(' ').r
 const odd=l=>l.q?groups(l.c,l.q).flatMap(g=>g.f.filter(f=>f.r&&(+l.q[f.k]<f.r[0]||+l.q[f.k]>f.r[1])).map(f=>`${g.t}: ${f.l.toLowerCase()} of ${esc(l.q[f.k])} is unusual. Check for a typo.`)):[];
 const rollSlots=l=>!hasQ(l.c)?[]:[...(l.c==='Cues'?[{k:'b',lb:'Butt rolling'}]:[]),...Array.from({length:+(l.q?.n??1)},(_,i)=>({k:'s'+i,lb:+(l.q?.n??1)>1||l.c==='Cues'?`Shaft ${i+1} rolling`:'Shaft rolling'}))];
 const nat=l=>/natural material/i.test(Object.values(l.q||{}).join(' '));
-export const WINDOW={ROLL_FROM:200,VIDEO_MAX:30};
+export const WINDOW={OWN_SHIP:200,VIDEO_MAX:30};
 export const saleFee=p=>Math.round((Math.min(p,2000)*.1+Math.max(0,p-2000)*.06)*100)/100;
 export {SIMPLE,condOf,DELIVERY,COND,CATS,PICK,TOL,tol,TOLTXT,hasQ,groups,val,need,rows,ivory,odd,noFlaw,flawSlots,extras,rollSlots,nat};

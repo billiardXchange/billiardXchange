@@ -4,3 +4,6 @@
 .thumbs button img{width:100%;height:100%;object-fit:cover}.zoom{padding:0;width:100%;border:0}
 .rv{border-top:1px solid var(--line);padding-top:22px}.busy{opacity:.5;pointer-events:none}
 main{min-height:60vh}[hidden]{display:none!important}
+#lf{position:relative}#tip{position:absolute;z-index:5;width:min(350px,100%);background:#001eff;color:#fff;border-radius:6px;padding:16px 18px;box-shadow:0 8px 28px #0a0a0b40;font-size:17px;display:grid;gap:8px}#tip b{font:600 20px/1.25 Outfit,system-ui,sans-serif}
+#tip::before{content:"";position:absolute;top:-8px;left:var(--arrow);width:16px;height:16px;background:inherit;transform:rotate(45deg)}.tipbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.tipbar span{margin-right:auto}#tip button{background:none;border-color:#fff;color:#fff}#tip button.go{background:#fff;color:#001eff}
+.here{outline:3px solid #001eff;outline-offset:6px;border-radius:var(--r)}.jump{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.jump:focus-visible{outline:3px solid var(--link);outline-offset:3px}
