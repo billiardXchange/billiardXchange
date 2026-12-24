@@ -1,7 +1,7 @@
 // Categories, cue questions, and listing rules. The database enforces the same rules in supabase/migrations.
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const COND={New:'Unused, with original packaging or receipt',Mint:'Used, but no visible wear',Excellent:'Light chalk or handling marks only',Good:'Small dings or wear, plays as it should',Player:'Visible wear or repairs, all disclosed'};
-// Small supplies get a short form: one photo, no video, no escrow, and flaws only if opened or used.
+// Small supplies get a short form: one photo, no video, no BX Inspection, and flaws only if opened or used.
 const SIMPLE=c=>c==='Chalk'||c==='Tips';
 const condOf=c=>SIMPLE(c)?{New:'Unopened or never used',Good:'Opened or partly used'}:COND;
 // How the buyer can get the item

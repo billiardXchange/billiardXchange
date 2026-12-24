@@ -20,10 +20,12 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - **Selling fee:** 10% of the first $2,000, then 6% of the part above it. Paid by the seller.
 - **Shipping, regular sales:** $7.99 flat under $200, paid by the buyer. At $200 and up, the seller sets the charge and must insure.
 - **Optional cue questions:** joint protectors, handle, inlays, pin material, ferrule, and the weight and length of each piece. Buyers see "Not provided". Shaft listings still need all of them that apply.
-- **Local pickup:** the seller picks shipping only, shipping or pickup, or pickup only, and gives a city and state. Pickup-only items have no shipping charge and no BX Escrow.
-- **Chalk and tips:** short form. One photo, no video, no escrow, optional description. Flaws are only asked for when opened or partly used.
+- **Local pickup:** the seller picks shipping only, shipping or pickup, or pickup only, and gives a city and state. Pickup-only items have no shipping charge and no BX Inspection.
+- **Chalk and tips:** short form. One photo, no video, no BX Inspection, optional description. Flaws are only asked for when opened or partly used.
 
-### BX Escrow
+### BX Inspection
+
+The service was called BX Escrow at first. Do not use "escrow" anywhere people can see it. The database column is still `seller_pays_escrow`.
 - Mainly for the buyer, added at checkout. Sellers can request it too.
 - $200 flat, never refunded. Covers hands-on inspection, video for the buyer, repackaging, and insured shipping out (charged separately).
 - The seller pays shipping to BilliardXchange. The buyer pays insured shipping from BilliardXchange.
@@ -47,20 +49,20 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - The customer sees one price. BilliardXchange's cut is paid by the shop.
 
 ## Assumed in the prototype, not confirmed
-- When the seller requests escrow, the seller pays the $200.
-- The 10%/6% selling fee also applies to escrow sales.
-- Buyers can add escrow at $200 and up.
-- Payment is held until the buyer approves the item. Buyers have 3 days after delivery to approve it or report a problem. If they do neither, the seller is paid after 3 days. On escrow orders, only shipping damage, wrong item, or a mismatch with the inspection report.
-- Repair cut starts at 15%. Escrow shipping shows a $30 placeholder; use live carrier rates on the real site.
+- When the seller requests BX Inspection, the seller pays the $200.
+- The 10%/6% selling fee also applies to BX Inspection sales.
+- Buyers can add BX Inspection at $200 and up.
+- Payment is held until the buyer approves the item. Buyers have 3 days after delivery to approve it or report a problem. If they do neither, the seller is paid after 3 days. On BX Inspection orders, only shipping damage, wrong item, or a mismatch with the inspection report.
+- Repair cut starts at 15%. BX Inspection shipping shows a $30 placeholder; use live carrier rates on the real site.
 
 ## Build order
 1. Accounts, guided sell form, photo and video uploads, search, seller pages
-2. Review desk: listing approval and escrow inspection
+2. Review desk: listing approval and BX Inspection
 3. Offers, questions, repair requests
-4. Payments, shipping, escrow, after legal advice
+4. Payments, shipping, BX Inspection, after legal advice
 
 ## Open before launch
-- Legal: holding buyers' money, the word "escrow," seller terms, ivory found during an inspection
+- Legal: holding buyers' money, seller terms, ivory found during an inspection
 - Name: web address and trademark
 - Seller card on file, for return shipping
 - Which materials count as wrong when the team cannot be sure
