@@ -1,6 +1,7 @@
 import { db, run } from './lib.js';
 import { WINDOW } from './rules.js';
-const TYPES = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+import { cleanVideo } from './cleanvideo.js';
+const TYPES = { 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
 
 // Redrawing the photo shrinks it and drops hidden data such as where it was taken.
 const cleanPhoto = file => new Promise((ok, no) => {
@@ -22,11 +23,12 @@ const videoLength = file => new Promise((ok, no) => {
 export async function addMedia(listing, uid, kind, slot, file) {
   const video = kind === 'video' || kind === 'roll'; let body = file, seconds = null;
   if (video) {
-    if (!TYPES[file.type]) throw new Error('Use an MP4, MOV, or WebM video.');
+    if (!TYPES[file.type]) throw new Error('Use an MP4 or MOV video.');
     if (file.size > 52428800) throw new Error('That video is over 50 MB. Record it in 1080p or trim it.');
     seconds = await videoLength(file);
     if (seconds > WINDOW.VIDEO_MAX + .5) throw new Error(`That video is ${Math.round(seconds)} seconds. Trim it to ${WINDOW.VIDEO_MAX} seconds or less.`);
     seconds = Math.max(.1, Math.round(seconds * 10) / 10);
+    body = new Blob([cleanVideo(await file.arrayBuffer())], { type: file.type });
   } else body = await cleanPhoto(file);
   const path = `${uid}/${listing.id}/${crypto.randomUUID()}.${TYPES[body.type]}`;
   await run(db.storage.from('listing-media').upload(path, body, { contentType: body.type, cacheControl: '31536000' }));

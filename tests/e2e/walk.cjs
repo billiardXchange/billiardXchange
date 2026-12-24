@@ -1,9 +1,9 @@
 const { chromium } = require('playwright'), { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const U = 'http://127.0.0.1:54997', tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bx-')), shots = process.env.SHOTS;
 const ok = (n, got, want = true) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${n}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); console.log('ok  ', n); };
-const clip = (f, s) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=s=160x90:d=${s}:r=5`, '-c:v', 'libvpx', '-b:v', '60k', path.join(tmp, f)]);
+const clip = (f, s) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=s=160x90:d=${s}:r=5`, '-c:v', 'libvpx-vp9', '-b:v', '60k', '-metadata', 'location=+40.7128-074.0060/', '-movflags', 'use_metadata_tags', path.join(tmp, f)]);
 (async () => {
-  clip('ok.webm', 3); clip('long.webm', 34);
+  clip('ok.mp4', 3); clip('long.mp4', 34);
   const b = await chromium.launch(), errs = [];
   const person = async (email, w = 1100) => { const c = await b.newContext({ viewport: { width: w, height: 900 } }), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); p.at = async u => { await p.goto(U + u); await p.waitForFunction(() => !/^Loading/.test(document.querySelector('main').innerText)); };
     if (email) { await p.at('/signin#new'); await p.fill('#a-email', email); await p.fill('#a-pass', 'correct horse battery'); await p.click('button.go'); await p.waitForSelector(email.startsWith('new') ? 'text=Check your email' : 'text=My locker >> nth=1'); } return p; };
@@ -19,10 +19,12 @@ const clip = (f, s) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f',
   for (const [k, x] of Object.entries({ jp: 'Yes', noiv: 'Yes', 'b-str': 'No', 'b-jl': 'Yes', 'b-scr': 'No', 'b-dent': 'Yes', ht: 'Wrap', 's0-str': 'Yes', 's0-scr': 'No', 's0-dent': 'No' })) await sel(k, x);
   for (const [k, x] of Object.entries({ 'b-wt': '15.2', 'b-len': '29', 'b-dentT': 'By the wrap', w1: 'Ebony', hm: 'Irish linen', inl: 'Natural material', jm: 'Phenolic', pin: 'Radial', pm: 'Brass', 's0-wt': '4', 's0-len': '29', 's0-dia': '12.75', 's0-tip': 'Moori Medium', 's0-fer': 'Ivory' })) await f(k, x);
   ok('fee and payout', await s.locator('.tot').innerText().then(t => t.replace(/\s+/g, ' ')), 'You keep $2,270'); ok('ivory warning shows', await s.locator('#side .flaw').count(), 1); await f('s0-fer', 'Aegis');
-  await s.setInputFiles('#m-roll-b', path.join(tmp, 'long.webm')); await s.waitForSelector('text=Trim it to 30 seconds');
+  await s.setInputFiles('#m-roll-b', path.join(tmp, 'long.mp4')); await s.waitForSelector('text=Trim it to 30 seconds');
   for (let i = 0; i < 5; i++) await up('photo-p' + i, 'a.png'); await up('flaw-b-str', 'a.png'); await up('flaw-b-dent', 'a.png'); await up('flaw-x0', 'a.png'); ok('not ready without roll videos', await s.isEnabled('[data-act=submit]'), false);
-  await up('roll-b', 'ok.webm'); await up('roll-s0', 'ok.webm'); await up('photo-p0', 'a.png'); await shot(s, 'sell');
+  await up('roll-b', 'ok.mp4'); await up('roll-s0', 'ok.mp4'); await up('photo-p0', 'a.png'); await shot(s, 'sell');
   const n = await (await fetch('http://127.0.0.1:54999/files')).json(); ok('a replaced photo is deleted', n.length, 10);
+  const sent = Buffer.from(await (await fetch('http://127.0.0.1:54999/storage/v1/object/public/listing-media/' + n.find(x => x.endsWith('.mp4')))).arrayBuffer());
+  ok('video location is removed before upload', [fs.readFileSync(path.join(tmp, 'ok.mp4')).includes('+40.7128'), sent.includes('+40.7128')], [true, false]);
   await s.waitForFunction(() => document.querySelector('#saved').innerText === 'Draft saved'); await s.reload(); await s.waitForSelector('#lf'); ok('draft survives a reload', [await s.inputValue('#q-s0-tip'), await s.inputValue('#f-ship'), await s.locator('video').count()], ['Moori Medium', '35.5', 2]);
   await s.click('[data-act=submit]'); await s.waitForSelector('text=In review');
   await v.at(url.replace('sell', 'listing')); ok('visitors cannot open it yet', await v.locator('h1').innerText(), 'That listing is not available');
