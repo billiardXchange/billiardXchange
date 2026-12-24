@@ -1,6 +1,11 @@
 // Categories, cue questions, and listing rules. The database enforces the same rules in supabase/migrations.
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const COND={New:'Unused, with original packaging or receipt',Mint:'Used, but no visible wear',Excellent:'Light chalk or handling marks only',Good:'Small dings or wear, plays as it should',Player:'Visible wear or repairs, all disclosed'};
+// Small supplies get a short form: one photo, no video, no escrow, and flaws only if opened or used.
+const SIMPLE=c=>c==='Chalk'||c==='Tips';
+const condOf=c=>SIMPLE(c)?{New:'Unopened or never used',Good:'Opened or partly used'}:COND;
+// How the buyer can get the item
+const DELIVERY={ship:'Shipping only',both:'Shipping or local pickup',pickup:'Local pickup only'};
 const CATS={
  Cues:{spec:['Maker'],shots:['Full cue, assembled','Butt and wrap','Joint pin and face','Tip and ferrule','Rolling on a flat surface']},
  Shafts:{spec:['Maker'],shots:['Full shaft','Joint face','Tip and ferrule','Rolling on a flat surface']},
@@ -45,4 +50,4 @@ const rollSlots=l=>!hasQ(l.c)?[]:[...(l.c==='Cues'?[{k:'b',lb:'Butt rolling'}]:[
 const nat=l=>/natural material/i.test(Object.values(l.q||{}).join(' '));
 export const WINDOW={ROLL_FROM:200,VIDEO_MAX:30};
 export const saleFee=p=>Math.round((Math.min(p,2000)*.1+Math.max(0,p-2000)*.06)*100)/100;
-export {COND,CATS,PICK,TOL,tol,TOLTXT,hasQ,groups,val,need,rows,ivory,odd,noFlaw,flawSlots,extras,rollSlots,nat};
+export {SIMPLE,condOf,DELIVERY,COND,CATS,PICK,TOL,tol,TOLTXT,hasQ,groups,val,need,rows,ivory,odd,noFlaw,flawSlots,extras,rollSlots,nat};

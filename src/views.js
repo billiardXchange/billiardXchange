@@ -1,11 +1,13 @@
-import { esc, COND, CATS, rows, flawSlots, rollSlots, nat, hasQ } from './rules.js';
+import { esc, condOf, CATS, rows, flawSlots, rollSlots, nat, hasQ } from './rules.js';
 import { usd } from './lib.js';
 
 export const cover = l => { const p = l.m.photo.p0 || Object.values(l.m.photo)[0]; return p ? `<img src="${esc(p.url)}" alt="${esc(l.t || 'Listing photo')}" loading="lazy">` : ''; };
 export const heart = (l, saved) => `<button class="heart" data-act="save" data-id="${l.id}" aria-pressed="${saved.has(l.id)}" aria-label="Save ${esc(l.t)}"><svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-2 4.2 4.2 0 0 1 8 2c0 6-8 11-8 11z"/></svg></button>`;
-export const card = (l, saved) => `<article class="card"><a href="/listing/${l.id}"><div class="pic">${cover(l)}</div><div class="row sp"><span class="price">${usd(l.p)}</span><span class="tag">${esc(l.cond)}</span></div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller?.display_name)}</span></a>${heart(l, saved)}</article>`;
-export const shipping = l => l.row.seller_pays_escrow ? 'insured shipping, set at checkout' : l.p < 200 ? '$7.99 flat-rate shipping' : `${usd((l.row.ship_cents || 0) / 100)} insured shipping`;
+export const card = (l, saved) => `<article class="card"><a href="/listing/${l.id}"><div class="pic">${cover(l)}</div><div class="row sp"><span class="price">${usd(l.p)}</span><span class="tag">${esc(l.cond)}</span></div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller?.display_name)}</span>${l.deliv === 'ship' ? '' : `<span class="mute">${esc(pickup(l))}</span>`}</a>${heart(l, saved)}</article>`;
+const postage = l => l.row.seller_pays_escrow ? 'insured shipping, set at checkout' : l.p < 200 ? '$7.99 flat-rate shipping' : `${usd((l.row.ship_cents || 0) / 100)} insured shipping`;
 
+export const shipping = l => l.deliv === 'pickup' ? '' : 'plus ' + postage(l);
+export const pickup = l => l.deliv === 'ship' ? '' : `Local pickup${l.deliv === 'pickup' ? ' only' : ' available'} in ${l.area}`;
 const dl = a => `<dl>${a.map(([k, v, bad]) => `<div><dt>${esc(k)}</dt><dd ${bad ? 'class="flaw"' : ''}>${esc(v)}</dd></div>`).join('')}</dl>`;
 export const details = l => (nat(l) ? '<p><b>About natural material:</b> The exact material has not been identified. BilliardXchange does not test or verify it.</p>' : '')
   + dl([['Maker', l.maker], ...Object.entries(l.extra), ...(l.c === 'Cues' && +l.q['b.wt'] && +l.q['s0.wt'] ? [['Total weight with shaft 1', (+l.q['b.wt'] + +l.q['s0.wt']).toFixed(1) + ' oz']] : [])])
@@ -20,5 +22,5 @@ export const flaws = l => {
 export const videoList = l => [{ x: l.m.video.main, lb: 'Seller video' }, ...rollSlots(l).map(f => ({ x: l.m.roll[f.k], lb: f.lb }))].filter(v => v.x);
 export const videos = l => { const a = videoList(l); return a.length ? `<div class="vids">${a.map(v => `<div><div class="vid"><video controls playsinline preload="metadata" src="${esc(v.x.url)}" aria-label="${esc(v.lb)}"></video></div><span class="mute">${esc(v.lb)}</span></div>`).join('')}</div>` : ''; };
 export const photos = l => CATS[l.c].shots.map((t, i) => ({ t, x: l.m.photo['p' + i] })).filter(p => p.x);
-export const condText = l => l.cond ? COND[l.cond] : '';
+export const condText = l => condOf(l.c)[l.cond] || '';
 export const needsRoll = l => hasQ(l.c) && l.p >= 200;

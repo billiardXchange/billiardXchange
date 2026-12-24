@@ -21,6 +21,6 @@ export const fileUrl = path => db.storage.from('listing-media').getPublicUrl(pat
 export const shape = r => {
   const m = { photo: {}, flaw: {}, video: {}, roll: {} };
   for (const x of r.listing_media || []) m[x.kind][x.slot] = { ...x, url: fileUrl(x.path) };
-  return { row: r, id: r.id, c: r.category, t: r.title, maker: r.maker, d: r.description, f: r.flaws, cond: r.condition, p: (r.price_cents || 0) / 100, status: r.status,
+  return { row: r, id: r.id, c: r.category, t: r.title, maker: r.maker, d: r.description, f: r.flaws, cond: r.condition, p: (r.price_cents || 0) / 100, status: r.status, deliv: r.delivery, area: r.pickup_area,
     q: hasQ(r.category) ? r.details : undefined, extra: hasQ(r.category) ? {} : r.details, m, seller: r.seller };
 };

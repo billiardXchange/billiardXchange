@@ -2,12 +2,12 @@ import './style.css'; import './site.css';
 import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory } from './rules.js';
 import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
-import { cover, card, details, flaws, videos, photos, condText, needsRoll, shipping, heart } from './views.js';
+import { cover, card, details, flaws, videos, photos, condText, needsRoll, shipping, pickup, heart } from './views.js';
 import { spec, drawer, change, drop, filterBar } from './filters.js';
 import * as sell from './sell.js';
 
 const main = $('#main'), dlg = $('#dlg'), flt = $('#flt');
-let user = null, me = null, staff = false, admin = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', sort: 'new' };
+let user = null, me = null, staff = false, admin = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', get: '', sort: 'new' };
 let specs = {}; // picked cue and shaft details
 const PAGE = 24, STATUS = { draft: 'Draft', pending: 'In review', fixes: 'Needs changes', live: 'Live', removed: 'Removed', sold: 'Sold' };
 
@@ -27,7 +27,7 @@ function nav() {
 const query = (from = 0) => {
   const f = filters, s = ['Cues', 'Shafts'].includes(f.c) ? spec(f.c, specs) : {}, picked = Object.keys(s).length;
   let q = (picked ? db.rpc('find_cues', { f: s }, { count: 'exact' }).select(LISTING) : db.from('listings').select(LISTING, { count: 'exact' })).eq('status', 'live');
-  if (f.c) q = q.eq('category', f.c); if (f.cond) q = q.eq('condition', f.cond); if (f.max) q = q.lte('price_cents', f.max * 100);
+  if (f.c) q = q.eq('category', f.c); if (f.cond) q = q.eq('condition', f.cond); if (f.max) q = q.lte('price_cents', f.max * 100); if (f.get) q = q.in('delivery', ['both', 'pickup']);
   if (f.q.trim()) q = q.textSearch('search', f.q.trim(), { type: 'websearch', config: 'english' });
   q = f.sort === 'low' ? q.order('price_cents') : f.sort === 'high' ? q.order('price_cents', { ascending: false }) : q.order('live_at', { ascending: false });
   return q.order('id', { ascending: false }).range(from, from + PAGE - 1);
@@ -39,7 +39,7 @@ async function grid(more) {
   if (my !== gridTurn || !g.isConnected) return; if (error) throw error;
   const h = data.map(r => card(shape(r), saved)).join(''); if (more) g.insertAdjacentHTML('beforeend', h); else g.innerHTML = h;
   if (flt.open) $('#flt-n').textContent = `Show ${count} ${count === 1 ? 'item' : 'items'}`;
-  const any = $('#spec .ftag') || filters.q || filters.c || filters.cond || filters.max;
+  const any = $('#spec .ftag') || filters.q || filters.c || filters.cond || filters.max || filters.get;
   if (!count) g.innerHTML = `<div class="full"><h3>${any ? 'Nothing matches yet' : 'The first listings are on their way'}</h3><p>${any ? 'Try removing a filter or widening a range.' : 'Have a cue to sell? Yours could be the first one here.'}</p><br>${any ? '<button data-act="clear">Clear filters</button>' : '<a class="btn go" href="/sell">List an item</a>'}</div>`;
   $('#count').textContent = count ? `${count} ${count === 1 ? 'item' : 'items'}` : ''; $('#more').hidden = g.children.length >= count;
   document.querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === filters.c));
@@ -50,7 +50,7 @@ const V = {
     document.title = 'BilliardXchange'; const f = filters;
     main.innerHTML = `<section class="hero"><div class="w"><div class="txt"><h1>Pool gear you can trust before it ships</h1><p>Every listing is checked by a person, with a close-up of every flaw and a video of cues rolling.</p><form id="sf"><input id="q" type="search" aria-label="Search listings" placeholder="Cue, maker, joint, or tip" value="${esc(f.q)}"><button class="go">Search</button></form></div></div>${HERO}</section>
 <section class="w sec" id="shop"><div class="chips" role="group" aria-label="Category"><button data-act="cat" data-c="">All</button>${Object.keys(CATS).map(c => `<button data-act="cat" data-c="${c}">${c}</button>`).join('')}</div>
-<div class="bar three"><label>Condition<select id="b-cond" data-b="cond">${opts([['', 'Any'], ...Object.keys(COND).map(c => [c, c])], f.cond)}</select></label><label>Price<select id="b-max" data-b="max">${opts([['', 'Any'], [100, 'Under $100'], [250, 'Under $250'], [500, 'Under $500'], [1500, 'Under $1,500'], [5000, 'Under $5,000']], f.max)}</select></label><label>Sort by<select id="b-sort" data-b="sort">${opts([['new', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']], f.sort)}</select></label></div>
+<div class="bar"><label>Condition<select id="b-cond" data-b="cond">${opts([['', 'Any'], ...Object.keys(COND).map(c => [c, c])], f.cond)}</select></label><label>Price<select id="b-max" data-b="max">${opts([['', 'Any'], [100, 'Under $100'], [250, 'Under $250'], [500, 'Under $500'], [1500, 'Under $1,500'], [5000, 'Under $5,000']], f.max)}</select></label><label>Delivery<select id="b-get" data-b="get">${opts([['', 'Any'], ['1', 'Local pickup']], f.get)}</select></label><label>Sort by<select id="b-sort" data-b="sort">${opts([['new', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']], f.sort)}</select></label></div>
 <div id="spec"></div><h2 id="count" role="status"></h2><div class="grid" id="grid"></div><div><button id="more" data-act="more" hidden>Show more</button></div></section>
 <section class="how"><div class="w sec"><h2>What makes a listing here different</h2><div class="steps">${[['measure', 'Real measurements', 'Weight, length, tip size, and materials for the butt and every shaft.'], ['flaw', 'Every flaw shown', 'Each scratch, dent, and repair needs its own photo.'], ['roll', 'Roll videos', 'Cues and shafts at $200 and up come with a video of each piece rolling.'], ['check', 'Checked by a person', 'Our team reviews every listing before you see it.']].map(([n, h, p]) => `<div>${ICONS[n]}<h3>${h}</h3><p>${p}</p></div>`).join('')}</div></div></section>`;
     await grid();
@@ -60,7 +60,7 @@ const V = {
     if (!r) return page('Not found', '<h1>That listing is not available</h1><p>It may have sold or been taken down.</p><a href="/">Browse gear</a>');
     const l = shape(r), ph = photos(l), mine = user?.id === r.seller_id, vs = videos(l);
     page(l.t, `<a href="/">Back to all gear</a><div class="two"><div class="stack"><div class="pic" id="big">${cover(l)}</div><div class="thumbs">${ph.map((p, i) => `<button data-act="shot" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-pressed="${!i}" aria-label="${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button>`).join('')}</div><p class="mute" id="cap">${esc(ph[0]?.t)}</p>${vs ? `<h2>Videos</h2>${vs}` : ''}<h2>Details</h2>${details(l)}<p class="pre">${esc(l.d)}</p></div>
-<div class="stack stick"><div class="row"><span class="tag">${esc(l.cond)}</span><span class="mute">${condText(l)}</span></div><h1 class="lt">${esc(l.t)}</h1><div><span class="price big">${usd(l.p)}</span> <span class="mute">plus ${shipping(l)}</span></div>
+<div class="stack stick"><div class="row"><span class="tag">${esc(l.cond)}</span><span class="mute">${condText(l)}</span></div><h1 class="lt">${esc(l.t)}</h1><div><span class="price big">${usd(l.p)}</span> <span class="mute">${shipping(l)}</span>${l.deliv === 'ship' ? '' : `<p>${esc(pickup(l))}</p>`}</div>
 ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold' ? '' : ' Only the seller and our team can see this.'}</p>`}${mine && r.status !== 'sold' ? `<a class="btn" href="/sell/${l.id}">Edit listing</a>` : r.status === 'live' ? `<div class="box"><b>Buying opens soon</b><p>Save this item and check back. Checkout is not open yet.</p><div><button class="go" data-act="save" data-id="${l.id}" data-word="1" aria-pressed="${saved.has(l.id)}">${saved.has(l.id) ? 'Saved' : 'Save item'}</button></div></div>` : ''}
 <div class="box"><h3>Disclosed flaws</h3>${flaws(l)}</div><div><h3><a href="/seller/${esc(l.seller.handle)}">${esc(l.seller.display_name)}</a></h3><span class="mute">@${esc(l.seller.handle)}${l.seller.location ? ', ' + esc(l.seller.location) : ''}</span></div></div></div>`);
   },
@@ -90,7 +90,7 @@ ${r.status === 'live' ? '' : `<p><b>${STATUS[r.status]}.</b>${r.status === 'sold
       const fl = [...odd(l)]; if (nat(l)) fl.push('Natural material is listed. We do not identify it. The seller stated that, to their knowledge, it is not ivory.');
       if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
       if (l.row.seller_pays_escrow) fl.push('The seller is paying for BX Escrow.'); const own = l.row.seller_id === user.id;
-      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, plus ${shipping(l)}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
+      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, ${esc([shipping(l), pickup(l)].filter(Boolean).join('. '))}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
   },
   signin() {
     if (user) return go('/account');
@@ -115,7 +115,7 @@ const setStatus = (id, status, more = {}) => run(db.from('listings').update({ st
 
 const A = {
   close: () => dlg.close(), retry: route, more: () => grid(true),
-  clear() { specs = {}; filters = { q: '', c: '', cond: '', max: '', sort: 'new' }; route(); },
+  clear() { specs = {}; filters = { q: '', c: '', cond: '', max: '', get: '', sort: 'new' }; route(); },
   cat(b) { filters.c = b.dataset.c; return grid(); },
   fopen(b) { filters.c = b.dataset.c; flt.innerHTML = drawer(filters.c, specs); flt.showModal(); return grid(); },
   fclose: () => flt.close(),
@@ -133,7 +133,7 @@ const A = {
   // Starts a new draft from an old listing. Anything that differs from item to item is left blank.
   async copy(b) {
     const o = await run(db.from('listings').select().eq('id', b.dataset.id).single()), details = Object.fromEntries(Object.entries(o.details).filter(([k]) => k !== 'noiv' && !/\.(wt|len|dia|str|jl|tl|scr|scrT|dent|dentT)$/.test(k)));
-    const r = await run(db.from('listings').insert({ category: o.category, title: o.title, maker: o.maker, description: o.description, details, price_cents: o.price_cents, ship_cents: o.ship_cents, seller_pays_escrow: o.seller_pays_escrow }).select('id').single());
+    const r = await run(db.from('listings').insert({ category: o.category, title: o.title, maker: o.maker, description: o.description, details, price_cents: o.price_cents, ship_cents: o.ship_cents, delivery: o.delivery, pickup_area: o.pickup_area, seller_pays_escrow: o.seller_pays_escrow }).select('id').single());
     go('/sell/' + r.id); toast('Copied. Add the condition, measurements, flaws, photos, and videos for this one.');
   },
   async todraft(b) { await setStatus(b.dataset.id, 'draft'); return route(); },

@@ -80,4 +80,13 @@ select pg_temp.eq('an admin can approve their own listing', (select status from 
 insert into listings (category) values ('Chalk') returning id as mine \gset
 select pg_temp.fails(format('update listings set status=''live'' where id=%s', :mine), 'Sellers cannot');
 set test.uid = :'bo'; select pg_temp.eq('saves are private', (select count(*) from saves), 0::bigint);
+-- chalk and tips have a short form
+insert into listings (category, title, maker, condition, price_cents) values ('Chalk', 'Box of chalk', 'Test', 'New', 2000) returning id as chalk \gset
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :chalk), 'Not ready for review: photos');
+insert into listing_media (listing_id, kind, slot, path) values (:chalk,'photo','p0',:'bo'||'/'||:chalk||'/1');
+update listings set condition='Good' where id=:chalk; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :chalk), 'flaws');
+update listings set condition='New', delivery='pickup' where id=:chalk; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :chalk), 'pickup area');
+select pg_temp.fails(format('update listings set delivery=''drone'' where id=%s', :chalk), 'check constraint');
+update listings set pickup_area='Austin, TX', price_cents=30000 where id=:chalk; update listings set status='pending' where id=:chalk;
+select pg_temp.eq('pickup needs no shipping charge', (select status from listings where id=:chalk), 'pending'::listing_status);
 \echo ALL RULES PASS
