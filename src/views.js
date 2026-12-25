@@ -10,7 +10,7 @@ export const shipping = l => l.deliv === 'pickup' ? '' : l.shipSet === 0 ? 'with
 export const pickup = l => l.deliv === 'ship' ? '' : `Local pickup${l.deliv === 'pickup' ? ' only' : ' available'} in ${l.area}`;
 const dl = a => `<dl>${a.map(([k, v, bad]) => `<div><dt>${esc(k)}</dt><dd ${bad ? 'class="flaw"' : ''}>${esc(v)}</dd></div>`).join('')}</dl>`;
 export const details = l => (nat(l) ? '<p><b>About natural material:</b> The exact material has not been identified. BilliardXchange does not test or verify it.</p>' : '')
-  + dl([['Maker', l.maker], ...Object.entries(l.extra), ...(l.c === 'Cues' && +l.q['b.wt'] && +l.q['s0.wt'] ? [['Total weight with shaft 1', (+l.q['b.wt'] + +l.q['s0.wt']).toFixed(1) + ' oz']] : [])])
+  + dl([...(l.q?.kind ? [['Cue type', l.q.kind]] : []), ['Maker', l.maker], ...Object.entries(l.extra), ...(l.c === 'Cues' && +l.q['b.wt'] && +l.q['s0.wt'] ? [['Total weight with shaft 1', (+l.q['b.wt'] + +l.q['s0.wt']).toFixed(1) + ' oz']] : [])])
   + rows(l).map(g => `<div class="grp"><h3>${g.t}</h3>${dl(g.r.map(x => [x[1], x[2], x[3]]))}</div>`).join('');
 
 export const flaws = l => {

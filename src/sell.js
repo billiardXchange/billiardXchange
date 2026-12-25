@@ -1,4 +1,4 @@
-import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, MIN_FEE, WINDOW } from './rules.js';
+import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, CASE, makersFor, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, MIN_FEE, WINDOW } from './rules.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { addMedia, removeMedia } from './media.js';
 
@@ -7,6 +7,17 @@ const cents = v => { const n = Math.round(+v * 100); return v === '' || v == nul
 const feeOf = () => L.feeSet ?? saleFee(L.p);
 const extraKeys = c => CATS[c].spec.slice(1);
 
+// A list to choose from, plus Other, which opens a box to type in. Used for makers and case details.
+const listed = (a, v) => a.find(x => x.toLowerCase() === (v || '').trim().toLowerCase());
+const other = (key, a, v) => !!a && !listed(a, v) && !!(L.oth[key] || v?.trim());
+const listBox = (id, key, label, a, v, attr) => { const o = other(key, a, v);
+  return `<label>${esc(label)}<select id="${id}" data-pk="${esc(key)}">${opts([['', a.length ? 'Choose one' : 'First choose production or custom'], ...a.map(x => [x, x]), ...(a.length && key !== 'Case type' ? [['Other', 'Other']] : [])], o ? 'Other' : listed(a, v) || '')}</select></label>${o ? `<label>${esc(label)}, if not listed<input id="${id}-o" ${attr} maxlength="80" value="${esc(v)}" placeholder="Write Unknown if you are not sure"></label>` : ''}`; };
+const makers = () => makersFor(L.c, L.q), makerId = () => 'f-maker' + (other('maker', makers(), L.maker) ? '-o' : ''), extraId = i => { const k = extraKeys(L.c)[i]; return 'x' + i + (L.c === 'Cases' && other(k, CASE[k], L.extra[k]) ? '-o' : ''); };
+function lists() {
+  $('#makerbox').innerHTML = makers() ? listBox('f-maker', 'maker', 'Maker', makers(), L.maker, 'data-f="maker"') : `<label>Maker<input id="f-maker" data-f="maker" maxlength="80" value="${esc(L.maker)}" placeholder="Write Unknown if you are not sure"></label>`;
+  if ($('#extras')) $('#extras').innerHTML = extraKeys(L.c).map((k, i) => L.c === 'Cases' ? listBox('x' + i, k, k, CASE[k], L.extra[k], `data-x="${esc(k)}"`) : `<label>${esc(k)}<input id="x${i}" data-x="${esc(k)}" maxlength="80" value="${esc(L.extra[k])}"></label>`).join('');
+}
+
 export function pickCategory(main) {
   main.innerHTML = `<div class="w sec"><h1>List an item</h1><p>What are you selling? You can save your listing as a draft and finish it later.</p><div class="cats">${Object.keys(CATS).map(c => `<button data-act="newlisting" data-c="${c}">${c}</button>`).join('')}</div></div>`;
 }
@@ -14,7 +25,7 @@ export async function edit(main, id, user, admin) {
   boss = admin; uid = user.id; dirty = false; tip = null;
   const r = await run(db.from('listings').select(LISTING).eq('id', id).maybeSingle());
   if (!r || r.seller_id !== uid) { main.innerHTML = '<div class="w sec"><h1>Listing not found</h1><a href="/account">Go to my locker</a></div>'; return; }
-  L = shape(r); L.price = r.price_cents ? r.price_cents / 100 : ''; L.ship = r.ship_cents != null ? r.ship_cents / 100 : ''; L.ins = r.will_insure; L.esc = r.seller_pays_escrow;
+  L = shape(r); L.oth = {}; L.price = r.price_cents ? r.price_cents / 100 : ''; L.ship = r.ship_cents != null ? r.ship_cents / 100 : ''; L.ins = r.will_insure; L.esc = r.seller_pays_escrow;
   if (!['draft', 'fixes'].includes(r.status)) {
     main.innerHTML = `<div class="w sec"><h1>${esc(L.t)}</h1><p>${r.status === 'pending' ? 'This listing is in review.' : r.status === 'live' ? 'This listing is live.' : 'This listing is not live.'} To change it, move it back to draft. It needs to be reviewed again before it goes live.</p><div><button class="go" data-act="todraft" data-id="${id}">Move to draft and edit</button></div></div>`; return;
   }
@@ -27,13 +38,13 @@ const vid = (kind, slot, lb, m) => m ? `<div class="stack" style="gap:8px"><div 
 function draw(main) {
   const c = L.c;
   main.innerHTML = `<div class="w sec"><div class="stack" style="gap:10px"><h1>${esc(c)}: edit your listing</h1><p>A reviewer checks every listing before it goes live. Your work is saved as you go.</p>${L.status === 'fixes' ? `<div class="box"><b>The reviewer asked for changes</b><p>${esc(L.row.reviewer_note)}</p></div>` : ''}${hasQ(c) ? `<p>If your item goes through BX Inspection, our measurements must match yours: ${TOLTXT}.</p>` : ''}</div>
-<div class="two"><form class="stack" id="lf"><div class="form"><label class="full">Title<input id="f-t" data-f="t" maxlength="80" value="${esc(L.t)}" placeholder="Maker, model, and what it is"></label><label>Maker${hasQ(c) ? `<datalist id="pk-makers">${PICK.maker.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}<input id="f-maker" ${hasQ(c) ? 'list="pk-makers"' : ''} data-f="maker" maxlength="80" value="${esc(L.maker)}" placeholder="Write Unknown if you are not sure"></label><label>Condition<select id="f-cond" data-f="cond">${opts([['', 'Choose one'], ...Object.entries(condOf(c)).map(([k, v]) => [k, SIMPLE(c) ? v : k + ': ' + v])], L.cond)}</select></label></div>
+<div class="two"><form class="stack" id="lf"><div class="form"><label class="full">Title<input id="f-t" data-f="t" maxlength="80" value="${esc(L.t)}" placeholder="Maker, model, and what it is"></label>${c === 'Cues' ? `<label>Production or custom?<select id="q-kind" data-q="kind">${opts([['', 'Choose one'], ['Production', 'Production: made by a big brand'], ['Custom', 'Custom: made by a custom cue maker']], L.q.kind || '')}</select></label>` : ''}<div id="makerbox" style="display:contents"></div><label>Condition<select id="f-cond" data-f="cond">${opts([['', 'Choose one'], ...Object.entries(condOf(c)).map(([k, v]) => [k, SIMPLE(c) ? v : k + ': ' + v])], L.cond)}</select></label></div>
 <h2>${SIMPLE(c) ? 'Photos' : 'Photos and video'}</h2><div class="shots" id="photos"></div><div class="vids" id="mainvid"></div><p class="mute">We remove the hidden location data that phones add to photos and videos before anything is uploaded.</p>
-<h2>Details</h2>${hasQ(c) ? '<div class="stack" id="cueq"></div><div class="stack" id="rolls"></div>' : `<div class="form">${extraKeys(c).map((k, i) => `<label>${esc(k)}<input id="x${i}" data-x="${esc(k)}" maxlength="80" value="${esc(L.extra[k])}"></label>`).join('')}</div>`}
+<h2>Details</h2>${hasQ(c) ? '<div class="stack" id="cueq"></div><div class="stack" id="rolls"></div>' : '<div class="form" id="extras"></div>'}
 <label>${SIMPLE(c) ? 'Description, optional' : 'Description'}<textarea id="f-d" data-f="d" maxlength="5000">${esc(L.d)}</textarea></label>
 <label id="flawtext">${hasQ(c) ? 'Repairs, changes, or anything else' : 'Flaws, repairs, or changes'}<textarea id="f-f" data-f="f" maxlength="3000" placeholder="Write None if there are none">${esc(L.f)}</textarea><span class="mute" style="font-weight:400">List everything, and add a photo of each flaw. If an inspection finds an issue you left out, the buyer can ask for a lower price or decline the item, and you cover the return shipping.</span></label><div class="stack" id="flawpics"></div>
 <h2>Price and shipping</h2><div class="form"><label>Price ($)<input id="f-price" data-f="price" type="number" min="1" max="100000" step="0.01" inputmode="decimal" value="${esc(L.price)}"></label><label>How can the buyer get it?<select id="f-deliv" data-f="deliv">${opts(Object.entries(DELIVERY), L.deliv)}</select></label><label id="areabox">Pickup area<input id="f-area" data-f="area" maxlength="60" value="${esc(L.area)}" placeholder="City and state only, not your address"></label><label id="escbox">BX Inspection<select id="f-esc" data-f="esc">${opts([['', 'Leave it up to the buyer'], ['1', 'Include it, I pay the $200']], L.esc ? '1' : '')}</select></label><div class="full box" id="shipbox"></div></div></form><div class="box stick" id="side"></div></div></div>`;
-  media(); if (hasQ(c)) questions(); side(); new ResizeObserver(placeTip).observe($('#lf'));
+  lists(); media(); if (hasQ(c)) questions(); side(); new ResizeObserver(placeTip).observe($('#lf'));
 }
 function media() {
   $('#photos').innerHTML = CATS[L.c].shots.map((s, i) => shot('photo', 'p' + i, SIMPLE(L.c) && i ? s + ', optional' : s, L.m.photo['p' + i])).join('');
@@ -42,7 +53,7 @@ function media() {
 function questions() {
   $('#cueq').innerHTML = Object.entries(PICK).map(([k, a]) => `<datalist id="pk-${k}">${a.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`).join('') + groups(L.c, L.q).map(g => `<fieldset><legend>${g.t}</legend>${g.h ? `<p class="mute">${g.h}</p>` : ''}<div class="form">${g.f.map(f => {
     const id = 'q-' + f.k.replace('.', '-'), v = val(L.q, f), a = `id="${id}" data-q="${f.k}"`;
-    return `<label><span>${f.l}${f.opt ? '<span class="mute" style="font-weight:400"> Optional</span>' : ''}</span>${f.t === 'yn' || f.t === 'sel' ? `<select ${a}>${opts([...(f.k === 'n' ? [] : [['', 'Choose one']]), ...(f.o || ['Yes', 'No']).map(x => [x, f.k === 'n' && x === '0' ? 'None, butt only' : x])], v)}</select>` : f.t === 'num' ? `<input ${a} type="number" min="0" max="999" step="0.01" inputmode="decimal" value="${esc(v)}">` : `<input ${a} maxlength="200" ${f.s ? `list="pk-${f.s}"` : ''} placeholder="${f.p || (f.s ? 'Pick one or type your own' : '')}" value="${esc(v)}">`}</label>`;
+    return `<label><span>${f.l}${f.opt ? '<span class="mute" style="font-weight:400"> Optional</span>' : ''}</span>${f.t === 'yn' || f.t === 'sel' ? `<select ${a}>${opts([...(f.k === 'n' ? [] : [['', 'Choose one']]), ...(f.o || ['Yes', 'No']).map(x => [x, f.k === 'n' && x === '0' ? 'None, butt only' : f.k === 'n' && x === '4' ? '4+' : x])], v)}</select>` : f.t === 'num' ? `<input ${a} type="number" min="0" max="999" step="0.01" inputmode="decimal" value="${esc(v)}">` : `<input ${a} maxlength="200" ${f.s ? `list="pk-${f.s}"` : ''} placeholder="${f.p || (f.s ? 'Pick one or type your own' : '')}" value="${esc(v)}">`}</label>`;
   }).join('')}</div>${g.i > 0 ? `<div><button type="button" data-act="copyshaft" data-i="${g.i}">Copy answers from shaft 1</button></div>` : ''}</fieldset>`).join('');
 }
 // Redraws a block only when what it shows has changed, so typing is never interrupted.
@@ -71,16 +82,17 @@ function side() {
 function steps() {
   const out = [], simple = SIMPLE(L.c), add = (sec, id, ok, t, h = '') => out.push({ sec, id, ok: !!ok, t, h }), low = s => s[0].toLowerCase() + s.slice(1);
   add('Title, maker, and condition', 'f-t', L.t.trim().length > 7, 'Give it a title', 'Write the maker, the model, and what it is. Use at least 8 letters.');
-  add('Title, maker, and condition', 'f-maker', L.maker.trim(), 'Tell us who made it', 'If you are not sure, write Unknown.');
+  if (L.c === 'Cues') add('Title, maker, and condition', 'q-kind', L.q.kind, 'Production or custom?', 'Pick Production for a big brand, such as Predator or McDermott. Pick Custom for a custom cue maker.');
+  add('Title, maker, and condition', makerId(), L.maker.trim(), 'Tell us who made it', makers() ? 'Pick the maker. If it is not on the list, pick Other and type the name.' : 'If you are not sure, write Unknown.');
   add('Title, maker, and condition', 'f-cond', L.cond, 'Choose the condition', 'Tap the box and pick the one that fits best.');
   const ph = Object.keys(L.m.photo).length, shots = CATS[L.c].shots;
   if (simple) add('Photos', 'm-photo-p0', ph, 'Add a photo', 'Tap the box to take a photo or pick one from your phone.');
   else shots.forEach((s, i) => add('Photos', 'm-photo-p' + i, L.m.photo['p' + i], `Add a photo: ${low(s)}`, 'Tap the box to take a photo or pick one from your phone.'));
   if (hasQ(L.c)) for (const g of groups(L.c, L.q)) for (const f of g.f) if (!f.x && !(f.opt && !val(L.q, f))) {
     const v = val(L.q, f), num = f.t === 'num';
-    add('Details', 'q-' + f.k.replace('.', '-'), num ? /^\d{1,3}(\.\d+)?$/.test(v) : v, `${g.t}: ${low(f.l)}`, f.t === 'yn' ? 'Choose Yes or No.' : f.t === 'sel' ? 'Tap the box and pick one.' : num ? 'Measure it and type just the number.' : /T$/.test(f.k) ? 'A few words is fine.' : 'Pick one or type your own. If you are not sure, write Unknown.');
+    add('Details', 'q-' + f.k.replace('.', '-'), num ? /^\d{1,3}(\.\d+)?$/.test(v) : v, `${g.t}: ${low(f.l)}`, f.t === 'yn' ? 'Choose Yes or No.' : f.t === 'sel' ? 'Tap the box and pick one.' : num ? 'Measure it and type just the number.' : /T$|^xs/.test(f.k) ? 'A few words is fine.' : 'Pick one or type your own. If you are not sure, write Unknown.');
   }
-  extraKeys(L.c).forEach((k, i) => add('Details', 'x' + i, (L.extra[k] || '').trim(), `Fill in: ${low(k)}`, 'If you are not sure, write Unknown.'));
+  extraKeys(L.c).forEach((k, i) => add('Details', extraId(i), (L.extra[k] || '').trim(), `Fill in: ${low(k)}`, L.c === 'Cases' ? 'Tap the box and pick one.' : 'If you are not sure, write Unknown.'));
   if (!simple) add('Description', 'f-d', L.d.trim().length >= 40, L.d.trim() ? 'Write a little more' : 'Describe your item', 'One or two sentences is plenty. How does it play, and why are you selling it?');
   if (!simple || L.cond === 'Good') add('Flaws', 'f-f', L.f.trim(), 'List any flaws or repairs', 'If there are none, just write None.');
   for (const f of flawSlots(L)) add('Flaw photos', 'm-flaw-' + f.k.replace('.', '-'), L.m.flaw[f.k], `Add a photo of this flaw: ${low(f.lb)}`, 'Get up close, in good light.');
@@ -91,7 +103,7 @@ function steps() {
     if (L.shipSet == null) add('Shipping', 'f-ship', L.ship !== '' && +L.ship >= 0 && +L.ship <= 1000, 'Set your shipping charge', 'This is what the buyer pays you for shipping. Type 0 for free shipping.');
     add('Shipping', 'f-ins', L.ins, 'Check this box about insurance', 'Items at $200 and up must be insured.');
   }
-  const words = [['f-t', L.t], ['f-maker', L.maker], ['f-d', L.d], ['f-f', L.f], ...Object.entries(hasQ(L.c) ? L.q : {}).map(([k, v]) => ['q-' + k.replace('.', '-'), v]), ...extraKeys(L.c).map((k, i) => ['x' + i, L.extra[k]])];
+  const words = [['f-t', L.t], [makerId(), L.maker], ['f-d', L.d], ['f-f', L.f], ...Object.entries(hasQ(L.c) ? L.q : {}).map(([k, v]) => ['q-' + k.replace('.', '-'), v]), ...extraKeys(L.c).map((k, i) => [extraId(i), L.extra[k]])];
   const bad = words.find(([id, v]) => ivory({ t: v || '' }) && $('#' + id));
   if (bad) out.push({ sec: 'Remove the word ivory', id: bad[0], ok: false, iv: true, t: 'Take out the word ivory', h: 'Ivory cannot be sold here.' });
   return out;
@@ -117,7 +129,7 @@ function showStep(id) {
 const later = () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => flush().catch(e => { $('#saved') && ($('#saved').textContent = 'Not saved'); toast('Your last change was not saved. ' + friendly(e)); }), 700); };
 export function flush() {
   clearTimeout(timer); if (!dirty) return saving; dirty = false;
-  const keep = hasQ(L.c) ? Object.fromEntries(groups(L.c, L.q).flatMap(g => g.f).map(f => [f.k, val(L.q, f)]).filter(x => x[1])) : Object.fromEntries(Object.entries(L.extra).filter(x => x[1]?.trim()));
+  const keep = hasQ(L.c) ? Object.fromEntries([...(L.c === 'Cues' ? [{ k: 'kind' }] : []), ...groups(L.c, L.q).flatMap(g => g.f)].map(f => [f.k, val(L.q, f)]).filter(x => x[1])) : Object.fromEntries(Object.entries(L.extra).filter(x => x[1]?.trim()));
   const price = cents(L.price), ship = cents(L.ship), id = L.id;
   const row = { title: L.t, maker: L.maker, condition: L.cond || null, description: L.d, flaws: L.f, details: keep, price_cents: price >= 100 && price <= 1e7 ? price : null, ship_cents: ship != null && ship >= 0 && ship <= 1e5 ? ship : null, will_insure: !!L.ins, seller_pays_escrow: !!L.esc, delivery: L.deliv, pickup_area: L.area };
   saving = saving.catch(() => {}).then(() => run(db.from('listings').update(row).eq('id', id).select('id').single())).then(() => { if (!dirty && $('#saved')) $('#saved').textContent = 'Draft saved'; }, e => { dirty = true; throw e; });
@@ -128,8 +140,12 @@ export const unsaved = () => dirty;
 export function onInput(t) {
   const D = t.dataset;
   if (D.f) { L[D.f] = D.f === 'esc' ? t.value === '1' : t.type === 'checkbox' ? t.checked : t.value; }
+  else if (D.pk) {
+    const v = t.value === 'Other' ? '' : t.value; L.oth[D.pk] = t.value === 'Other'; if (D.pk === 'maker') L.maker = v; else L.extra[D.pk] = v;
+    lists(); ($('#' + t.id + '-o') || $('#' + t.id)).focus();
+  }
   else if (D.x) L.extra[D.x] = t.value;
-  else if (D.q) { L.q[D.q] = t.value; if (t.tagName === 'SELECT') { questions(); $('#' + t.id)?.focus(); } }
+  else if (D.q) { const was = D.q === 'kind' && listed(makers(), L.maker); L.q[D.q] = t.value; if (D.q === 'kind') { if (was) L.maker = ''; lists(); } if (t.tagName === 'SELECT') { questions(); $('#' + t.id)?.focus(); } }
   else return;
   later(); side();
 }

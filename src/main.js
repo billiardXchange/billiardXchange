@@ -3,7 +3,7 @@ import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory, saleFee } from 
 import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { cover, card, details, flaws, videos, photos, condText, shipping, pickup, heart } from './views.js';
-import { spec, drawer, change, drop, filterBar } from './filters.js';
+import { FILTERED, spec, drawer, change, drop, filterBar } from './filters.js';
 import * as sell from './sell.js';
 
 const main = $('#main'), dlg = $('#dlg'), flt = $('#flt');
@@ -25,7 +25,7 @@ function nav() {
 }
 
 const query = (from = 0) => {
-  const f = filters, s = ['Cues', 'Shafts'].includes(f.c) ? spec(f.c, specs) : {}, picked = Object.keys(s).length;
+  const f = filters, s = FILTERED.includes(f.c) ? spec(f.c, specs) : {}, picked = Object.keys(s).length;
   let q = (picked ? db.rpc('find_cues', { f: s }, { count: 'exact' }).select(LISTING) : db.from('listings').select(LISTING, { count: 'exact' })).eq('status', 'live');
   if (f.c) q = q.eq('category', f.c); if (f.cond) q = q.eq('condition', f.cond); if (f.max) q = q.lte('price_cents', f.max * 100); if (f.get) q = q.in('delivery', ['both', 'pickup']);
   if (f.q.trim()) q = q.textSearch('search', f.q.trim(), { type: 'websearch', config: 'english' });
@@ -88,7 +88,7 @@ ${admin && r.status !== 'sold' ? deal(l) : ''}<div class="box"><h3>Disclosed fla
     const q = (await run(db.from('listings').select(LISTING).eq('status', 'pending').order('updated_at').limit(30))).map(shape); if (!ok()) return;
     page('Review desk', `<h1>Review desk</h1><h2>${q.length === 30 ? 'Next 30' : q.length} waiting for review</h2>${q.map(l => {
       const fl = [...odd(l)]; if (nat(l)) fl.push('Natural material is listed. The seller could not identify it. Look closely at the photos: ivory cannot be listed.');
-      if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
+      if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (/balabushka/i.test([l.t, l.maker, l.d].join(' '))) fl.push('It is called a Balabushka. Make sure it is not a GB production cue.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
       if (l.row.seller_pays_escrow) fl.push('The seller is paying for BX Inspection.'); const own = l.row.seller_id === user.id;
       return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, ${esc([shipping(l), pickup(l)].filter(Boolean).join('. '))}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${admin ? deal(l) : ''}${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
   },
@@ -134,7 +134,7 @@ const A = {
   async newlisting(b) { const r = await run(db.from('listings').insert({ category: b.dataset.c, details: ['Cues', 'Shafts'].includes(b.dataset.c) ? { n: '1' } : {} }).select('id').single()); go('/sell/' + r.id); },
   // Starts a new draft from an old listing. Anything that differs from item to item is left blank.
   async copy(b) {
-    const o = await run(db.from('listings').select().eq('id', b.dataset.id).single()), details = Object.fromEntries(Object.entries(o.details).filter(([k]) => k !== 'noiv' && !/\.(wt|len|dia|str|jl|tl|scr|scrT|dent|dentT)$/.test(k)));
+    const o = await run(db.from('listings').select().eq('id', b.dataset.id).single()), details = Object.fromEntries(Object.entries(o.details).filter(([k]) => k !== 'noiv' && !/^xs\.|\.(wt|len|dia|str|jl|tl|scr|scrT|dent|dentT)$/.test(k)));
     const r = await run(db.from('listings').insert({ category: o.category, title: o.title, maker: o.maker, description: o.description, details, price_cents: o.price_cents, ship_cents: o.ship_cents, delivery: o.delivery, pickup_area: o.pickup_area, seller_pays_escrow: o.seller_pays_escrow }).select('id').single());
     go('/sell/' + r.id); toast('Copied. Add the condition, measurements, flaws, photos, and videos for this one.');
   },
