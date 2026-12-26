@@ -23,6 +23,12 @@ select pg_temp.eq('fee $600', selling_fee_cents(60000), 6000), pg_temp.eq('fee $
        pg_temp.eq('fee $11', selling_fee_cents(1100), 350), pg_temp.eq('fee $35', selling_fee_cents(3500), 350), pg_temp.eq('fee $36', selling_fee_cents(3600), 360);
 select pg_temp.eq('ivory caught', mentions_ivory('Ivory ferrule'), true), pg_temp.eq('ivory-colored allowed', mentions_ivory('ivory-colored rings'), false);
 
+-- vendors
+set role authenticated; set test.uid = :'ana';
+select pg_temp.fails('insert into listings (category) values (''Chalk'')', 'Only approved vendors'), pg_temp.fails(format('insert into vendors values (%L,''X'')', :'ana'), 'permission denied'),
+  pg_temp.fails(format('select set_vendor(%L,''approved'')', :'ana'), 'Only an admin'), pg_temp.fails(format('select save_vendor(%L,''Shop'',''I make cues in my garage'')', :'bo'), 'your own shop'),
+  pg_temp.fails(format('select save_vendor(%L,''Shop'',''I make cues in my garage'')', :'ana'), 'name and phone');
+reset role; insert into vendors (user_id, shop_name, status) values (:'ana','Ana Cues','approved'), (:'bo','Bo Cues','approved'), (:'rev','Rev Cues','approved');
 set role authenticated; set test.uid = :'ana';
 insert into listings (category, status, title) values ('Shafts', 'live', 'Spare shaft') returning id as lid \gset
 select pg_temp.eq('new listings start as drafts', (select status from listings where id = :lid), 'draft'::listing_status);
@@ -50,7 +56,7 @@ select pg_temp.fails('insert into seller_info (first_name,last_name,phone,city,s
 select pg_temp.fails('insert into seller_info (first_name,last_name,phone,city,state,is_adult) values (''Ana'',''Diaz'',''2625550100'',''Kenosha'',''Wisconsin'',false)', 'is_adult');
 select pg_temp.fails(format('insert into seller_info (user_id,first_name,last_name,phone,city,state,is_adult) values (%L,''Ana'',''Diaz'',''2625550100'',''Kenosha'',''Wisconsin'',true)', :'bo'), 'row-level security');
 insert into seller_info (first_name,last_name,phone,city,state,is_adult) values ('ana','diaz','2625550100','Kenosha','Wisconsin',true);
-select pg_temp.eq('buyers see a first name, last initial, and state', (select display_name||'/'||location from profiles where id=:'ana'), 'Ana D./Wisconsin');
+select pg_temp.eq('buyers see a shop name and state', (select display_name||'/'||location from profiles where id=:'ana'), 'Ana Cues/Wisconsin');
 select pg_temp.fails('update profiles set display_name=''Someone Else'' where id=auth.uid()', 'come from your seller details');
 update profiles set bio='Hi' where id=auth.uid();
 update listings set status='pending' where id=:lid;
@@ -166,5 +172,23 @@ select mail_done((select jsonb_agg(jsonb_build_object('id', id, 'ok', kind='fixe
 select pg_temp.eq('sent ones are done, others wait', (select string_agg(status, ',' order by id) from outbox), 'waiting,waiting,sent');
 update outbox set next_try = now(); select pg_temp.eq('waiting ones are tried again', (select count(*) from mail_next(10)), 2::bigint);
 update outbox set next_try = now(), created_at = now() - interval '4 days'; select pg_temp.eq('old ones are not sent late', (select count(*) from mail_next(10)), 0::bigint);
+reset role; delete from outbox;
+\set cy 'dddddddd-0000-0000-0000-000000000004'
+insert into auth.users values (:'cy', 'd@example.com'); set role authenticated; set test.uid = :'cy';
+insert into seller_info (first_name,last_name,phone,city,state,is_adult) values ('cy','young','2625550103','Racine','Wisconsin',true);
+select pg_temp.eq('others are a first name and initial', (select display_name from profiles where id=auth.uid()), 'Cy Y.');
+select pg_temp.fails(format('select save_vendor(%L,''Cy Cues'',''I make cues in my garage'',''%s/vendor/x.jpg'')', :'cy', :'ana'), 'photo');
+select save_vendor(:'cy', 'bo  cues', 'I make cues in my garage');
+select pg_temp.fails('insert into listings (category) values (''Chalk'')', 'Only approved vendors'), pg_temp.fails(format('select set_vendor(%L,''approved'')', :'cy'), 'Only an admin');
+set role anon; set test.uid = ''; select pg_temp.eq('applications are private', (select count(*) from vendors where shop_name ilike 'bo  cues' or status<>'approved'), 0::bigint); select pg_temp.fails('select save_vendor(null,''Shop'',''I make cues in my garage'')', 'permission denied');
+set role authenticated; set test.uid = :'ana'; select pg_temp.fails(format('select set_vendor(%L,''approved'')', :'cy'), 'already uses that shop name');
+select save_vendor(:'cy', 'Cy Cues', 'I make cues in my garage'); select set_vendor(:'cy', 'approved'); select pg_temp.fails(format('select set_vendor(%L,''paused'')', :'ana'), 'not possible');
+reset role; select pg_temp.eq('emails go to the admin, then the vendor', (select string_agg(left(user_id::text,1)||kind, ',' order by id) from outbox), 'aapply,dvendor_yes');
+set role authenticated; set test.uid = :'cy'; select pg_temp.eq('approval shows the shop name', (select display_name from profiles where id=auth.uid()), 'Cy Cues');
+insert into listings (category, title) values ('Chalk', 'Cy chalk') returning id as cyl \gset
+select pg_temp.fails(format('select save_vendor(%L,''Predator'',''I make cues in my garage'')', :'cy'), 'change your shop name');
+reset role; update listings set status='live' where id=:cyl; set role authenticated; set test.uid = :'ana'; select set_vendor(:'cy', 'paused');
+select pg_temp.eq('pausing takes listings down', (select count(*) from listings where id=:cyl and status='live'), 0::bigint);
+set test.uid = :'cy'; select pg_temp.fails('insert into listings (category) values (''Chalk'')', 'Only approved vendors'), pg_temp.fails(format('select save_vendor(%L,''Cy Cues'',''I make cues in my garage'')', :'cy'), 'paused');
 reset role;
 \echo ALL RULES PASS

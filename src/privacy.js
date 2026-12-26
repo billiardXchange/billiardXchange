@@ -4,19 +4,20 @@ export const PRIVACY = `<article class="stack doc"><h1>Privacy policy</h1><p cla
 <p>BilliardXchange is run by BilliardXchange LLC, a Wisconsin limited liability company (“we” or “us”). This page explains what we collect, why we need it, and who can see it. Questions? Write to ${MAIL}.</p>
 <h2>What we collect</h2>${list([
   '<b>Your account:</b> your email address and password. Our sign-in provider stores the password in scrambled form, so we cannot read it.',
-  '<b>Seller details:</b> your first and last name, phone number, city, state, and that you are 18 or older. We ask only if you sell.',
+  '<b>Seller details:</b> your first and last name, phone number, city, state, and that you are 18 or older. We ask only if you apply to sell.',
+  '<b>Your shop:</b> your shop name, description, and any photo you add for our vendors page.',
   '<b>Your listings:</b> photos, videos, descriptions, prices, and any pickup area you enter.',
   '<b>Your activity here:</b> items you save, sellers you follow, and anything you add to your profile.',
   '<b>Technical data:</b> the companies that run our site receive your IP address, browser type, and the pages you ask for, as with any website.',
   '<b>Messages:</b> anything you send to our support email.'])}
 <h2>Who can see it</h2>${list([
-  '<b>Everyone:</b> live and sold listings, your handle, and your profile. If you sell, that includes your first name, last initial, and state. A city shows only if you add one to a listing for local pickup.',
+  '<b>Everyone:</b> live and sold listings, your handle, and your profile. If you are an approved vendor, that includes your shop name, description, photo, and state. A city shows only if you add one to a listing for local pickup.',
   '<b>Our review team:</b> your listings, including drafts and ones that are not live.',
   '<b>Only you and our site admins:</b> your full name, phone number, email address, and the city in your seller details.',
   '<b>Only you, on the site:</b> the items you save and the sellers you follow. Admins can reach this data if they need to fix a problem.'])}
 <p>We remove hidden location data from photos and videos before they are uploaded. A photo or video file can be opened by anyone who has its exact web address, even if the listing is no longer live, until the file is deleted.</p>
 <h2>How we use it</h2>${list([
-  'To run your account and show your listings.', 'To review listings, and to email or call you about them.', 'To prevent fraud, enforce our rules, and keep the site safe.', 'To answer you when you write to us.', 'To follow the law.'])}
+  'To run your account and show your listings.', 'To review vendor applications and listings, and to email or call you about them.', 'To prevent fraud, enforce our rules, and keep the site safe.', 'To answer you when you write to us.', 'To follow the law.'])}
 <p>We do not sell your personal information, and we do not share it for advertising.</p>
 <h2>Companies that help us</h2><p>These companies handle data for us so the site can work:</p>${list([
   '<b>Supabase:</b> accounts, the database, photos, and videos', '<b>Cloudflare:</b> delivers the website', '<b>Resend:</b> sends our emails, such as sign-up links and updates about your listings', '<b>GoDaddy and Microsoft:</b> our support email', '<b>Google Fonts:</b> the lettering on the site. Google receives your IP address when your browser loads it.'])}

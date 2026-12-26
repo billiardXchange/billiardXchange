@@ -40,6 +40,12 @@ export async function addMedia(listing, uid, kind, slot, file) {
     return await run(db.from('listing_media').insert({ listing_id: listing.id, kind, slot, path, seconds }).select().single());
   } catch (e) { await db.storage.from('listing-media').remove([path]); throw e; }
 }
+// A vendor's photo for the Meet our vendors page.
+export async function addPhoto(uid, file) {
+  const path = `${uid}/vendor/${crypto.randomUUID()}.jpg`;
+  await run(db.storage.from('listing-media').upload(path, await cleanPhoto(file), { contentType: 'image/jpeg', cacheControl: '31536000' })); return path;
+}
+export const dropPhoto = path => db.storage.from('listing-media').remove([path]);
 export async function removeMedia(m) {
   await run(db.from('listing_media').delete().eq('id', m.id));
   await db.storage.from('listing-media').remove([m.path]);

@@ -10,6 +10,9 @@ const MAIL = {
   review: (d, id) => ({ s: `New listing to review: ${line(d.title)}`, p: [`${d.seller} sent in a listing.`, `${d.title}. ${d.category}, ${usd(d.price_cents)}.`], b: ['Open the review desk', `${SITE}/review`] }),
   live: (d, id) => ({ s: `Your listing is live: ${line(d.title)}`, p: ['Good news. We approved your listing, and buyers can see it now.', `${d.title}`, 'Share the link with friends or in your Facebook groups. Your photo and price show up in the post.'], b: ['See your listing', `${SITE}/listing/${id}`] }),
   fixes: (d, id) => ({ s: `Your listing needs a change: ${line(d.title)}`, p: [`We looked at your listing, ${d.title}, and need you to change something before it can go live.`, `What to change: ${d.note}`, 'Make the change, then tap Send for review.'], b: ['Fix my listing', `${SITE}/sell/${id}`] }),
+  apply: d => ({ s: `Vendor application: ${line(d.shop)}`, p: [`${d.shop} wants to sell on billiardXchange.`, `${d.about}`], b: ['Open the review desk', `${SITE}/review`] }),
+  vendor_yes: d => ({ s: 'You are approved to sell on billiardXchange', p: [`Welcome aboard. ${d.shop} is now on our Meet our vendors page.`, 'You can start listing now. We check each listing before it goes live.'], b: ['List an item', `${SITE}/sell`] }),
+  vendor_no: d => ({ s: 'Your vendor application', p: [`Thank you for applying with ${d.shop}. We are not able to approve it right now.`, 'If you have a question, reply to this email. You can apply again later.'], b: ['Go to billiardXchange', `${SITE}/`] }),
   removed: (d, id) => ({ s: `We took down your listing: ${line(d.title)}`, p: [`We took your listing, ${d.title}, off the site.`, 'If you have a question about this, reply to this email.'], b: ['Go to my locker', `${SITE}/account`] })
 };
 export const write = m => {
