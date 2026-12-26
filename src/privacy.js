@@ -1,7 +1,7 @@
 // The privacy policy. Update it, and the date, before the site starts to collect, share, or store anything new.
 const MAIL = '<a href="mailto:support@billiardxchange.com">support@billiardxchange.com</a>', list = a => `<ul class="plain">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
 export const PRIVACY = `<article class="stack doc"><h1>Privacy policy</h1><p class="mute">Last updated December 26, 2026</p>
-<p>This page explains what BilliardXchange collects, why we need it, and who can see it. Questions? Write to ${MAIL}.</p>
+<p>BilliardXchange is run by BilliardXchange LLC, a Wisconsin limited liability company (“we” or “us”). This page explains what we collect, why we need it, and who can see it. Questions? Write to ${MAIL}.</p>
 <h2>What we collect</h2>${list([
   '<b>Your account:</b> your email address and password. Our sign-in provider stores the password in scrambled form, so we cannot read it.',
   '<b>Seller details:</b> your first and last name, phone number, city, state, and that you are 18 or older. We ask only if you sell.',
