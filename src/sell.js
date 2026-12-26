@@ -1,4 +1,4 @@
-import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, CASE, makersFor, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, MIN_FEE, WINDOW } from './rules.js';
+import { esc, SIMPLE, condOf, DELIVERY, CATS, PICK, CASE, makersFor, TOLTXT, hasQ, groups, val, ivory, noFlaw, flawSlots, extras, rollSlots, saleFee, MIN_FEE, WINDOW, ownShip } from './rules.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { addMedia, removeMedia } from './media.js';
 
@@ -63,9 +63,10 @@ function side() {
   const simple = SIMPLE(L.c), pick = L.deliv === 'pickup';
   if (simple || pick) L.esc = false; if (simple && L.cond === 'New') L.f = '';
   $('#areabox').hidden = L.deliv === 'ship'; $('#escbox').hidden = simple || pick; $('#f-esc').value = L.esc ? '1' : ''; $('#flawtext').hidden = simple && L.cond !== 'Good'; if (!L.f) $('#f-f').value = '';
-  L.p = +L.price || 0; const own = !L.esc && !pick && L.p >= 200, mode = pick ? 'pickup' : L.esc ? 'esc' : own ? 'own' : 'flat';
+  L.p = +L.price || 0; const own = !L.esc && !pick && ownShip(L.c, L.p), mode = pick ? 'pickup' : L.esc ? 'esc' : own ? (L.p >= WINDOW.OWN_SHIP ? 'own' : 'ownlow') : 'flat';
+  const ownBox = must => `<h3>Your shipping charge</h3><p>${['Cues', 'Shafts', 'Cases'].includes(L.c) ? 'You set the amount the buyer pays. Check the cost with your carrier first, because long boxes cost more.' : 'At $200 and up, you set the amount the buyer pays.'} ${must ? 'Insurance is required at $200 and up.' : 'Insurance is up to you under $200, but we recommend it.'} If the buyer adds BX Inspection, you ship it to us instead and cover that shipping.</p>${L.shipSet != null ? `<p><b>We set the shipping charge for this listing to ${usd(L.shipSet)}.</b></p>` : `<label>Shipping charge ($)<input id="f-ship" data-f="ship" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(L.ship)}"></label>`}<label class="ck"><input type="checkbox" id="f-ins" data-f="ins" ${L.ins ? 'checked' : ''}>I will insure the package for the full sale price${must ? '' : ', optional'}</label>`;
   once($('#shipbox'), mode, { pickup: '<h3>Local pickup only</h3><p>You and the buyer meet to hand over the item. Pick a public place, such as a pool hall.</p>', esc: '<h3>Shipping with BX Inspection</h3><p>You pay to ship the item to us. The buyer pays the insured shipping from us to them. We inspect condition, and we do not authenticate the item.</p>', flat: '<h3>Flat-rate shipping</h3><p>' + (L.shipSet != null ? `We set the shipping charge for this listing to ${usd(L.shipSet)}.` : 'Items under $200 ship for $7.99, paid by the buyer.') + '</p>',
-    own: `<h3>Your shipping charge</h3><p>At $200 and up, you set the amount the buyer pays. Insurance is required. If the buyer adds BX Inspection, you ship it to us instead and cover that shipping.</p>${L.shipSet != null ? `<p><b>We set the shipping charge for this listing to ${usd(L.shipSet)}.</b></p>` : `<label>Shipping charge ($)<input id="f-ship" data-f="ship" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(L.ship)}"></label>`}<label class="ck"><input type="checkbox" id="f-ins" data-f="ins" ${L.ins ? 'checked' : ''}>I will insure the package for the full sale price</label>` }[mode]);
+    own: ownBox(true), ownlow: ownBox(false) }[mode]);
   const fs = flawSlots(L), all = fs.length ? [...fs, ...extras(L.m.flaw).map(k => ({ k, lb: 'Another angle, optional' }))] : [];
   once($('#flawpics'), all.map(f => f.k).join() + has(L.m.flaw), all.length ? `<h3>Photos of each flaw</h3><p class="mute">Take a close-up in good light, and put a coin or ruler next to it for size. For a piece that does not roll straight, show the gap at its widest.</p><div class="shots">${all.map(f => shot('flaw', f.k, f.lb, L.m.flaw[f.k])).join('')}</div>` : '');
   const rs = rollSlots(L);
@@ -99,9 +100,9 @@ function steps() {
   const fee = feeOf() + (L.esc ? 200 : 0);
   add('Price', 'f-price', L.p >= 1 && L.p <= 100000 && L.p > fee, L.p > 100000 ? 'Lower the price' : L.p >= 1 ? 'Raise the price' : 'Set your price', L.p > 100000 ? 'The most you can ask is $100,000.' : L.p >= 1 ? `It has to be more than the ${usd(fee)} in fees.` : 'Type the amount in dollars.');
   if (L.deliv !== 'ship') add('Pickup area', 'f-area', L.area.trim().length > 2, 'Say where buyers can pick it up', 'City and state only. Do not put your address.');
-  if (!L.esc && L.deliv !== 'pickup' && L.p >= WINDOW.OWN_SHIP) {
+  if (!L.esc && L.deliv !== 'pickup' && ownShip(L.c, L.p)) {
     if (L.shipSet == null) add('Shipping', 'f-ship', L.ship !== '' && +L.ship >= 0 && +L.ship <= 1000, 'Set your shipping charge', 'This is what the buyer pays you for shipping. Type 0 for free shipping.');
-    add('Shipping', 'f-ins', L.ins, 'Check this box about insurance', 'Items at $200 and up must be insured.');
+    if (L.p >= WINDOW.OWN_SHIP) add('Shipping', 'f-ins', L.ins, 'Check this box about insurance', 'Items at $200 and up must be insured.');
   }
   const words = [['f-t', L.t], [makerId(), L.maker], ['f-d', L.d], ['f-f', L.f], ...Object.entries(hasQ(L.c) ? L.q : {}).map(([k, v]) => ['q-' + k.replace('.', '-'), v]), ...extraKeys(L.c).map((k, i) => [extraId(i), L.extra[k]])];
   const bad = words.find(([id, v]) => ivory({ t: v || '' }) && $('#' + id));
@@ -162,8 +163,9 @@ export const actions = {
   showstep(b) { showStep(b.dataset.id); },
   closetip() { tip = null; placeTip(); },
   nextstep() { const all = steps(), i = all.findIndex(s => s.id === tip), s = all.slice(i + 1).find(s => !s.ok) || all.find(s => !s.ok); if (s) showStep(s.id); },
-  async submit(b, go) {
+  async submit(b, go, known) {
     const miss = steps().find(s => !s.ok); if (miss) { showStep(miss.id); return; }
+    if (!known(() => actions.submit(b, go, known))) return;
     b.disabled = true;
     try {
       // Photos of flaws that are no longer listed should not go public.

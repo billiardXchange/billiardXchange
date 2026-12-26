@@ -60,6 +60,9 @@ const ivory=l=>/ivory/i.test([l.t,l.d,l.f,...Object.values(l.q||{})].join(' ').r
 const odd=l=>l.q?groups(l.c,l.q).flatMap(g=>g.f.filter(f=>f.r&&(+l.q[f.k]<f.r[0]||+l.q[f.k]>f.r[1])).map(f=>`${g.t}: ${f.l.toLowerCase()} of ${esc(l.q[f.k])} is unusual. Check for a typo.`)):[];
 const rollSlots=l=>!hasQ(l.c)?[]:[...(l.c==='Cues'?[{k:'b',lb:'Butt rolling'}]:[]),...Array.from({length:+(l.q?.n??1)},(_,i)=>({k:'s'+i,lb:+(l.q?.n??1)>1||l.c==='Cues'?`Shaft ${i+1} rolling`:'Shaft rolling'}))];
 const nat=l=>/natural material/i.test(Object.values(l.q||{}).join(' '));
+// Cues, shafts, and cases are too big for the flat rate, so the seller sets shipping at any price.
+export const ownShip=(c,p)=>p>=WINDOW.OWN_SHIP||['Cues','Shafts','Cases'].includes(c);
+export const STATES='Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,District of Columbia,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming'.split(',');
 export const WINDOW={OWN_SHIP:200,VIDEO_MAX:30};
 // 10% of the first $2,000 and 6% above that, but never less than $3.50
 export const MIN_FEE=3.5;

@@ -20,7 +20,8 @@ Domain: registered at GoDaddy. Website host: Cloudflare. Accounts, database, and
 - **Categories:** cues, shafts, cases, tips, chalk, gloves, extensions, accessories.
 - **Review:** a team member approves every listing before it goes live. Reviewers cannot approve their own listings. Admins can.
 - **Selling fee:** 10% of the first $2,000, then 6% of the part above it, with a $3.50 minimum. Paid by the seller. An admin can set a special fee or shipping charge for one listing.
-- **Shipping, regular sales:** $7.99 flat under $200, paid by the buyer. At $200 and up, the seller sets the charge and must insure.
+- **Shipping, regular sales:** the seller sets the charge on cues, shafts, and cases at any price, and on anything at $200 and up. Everything else is $7.99 flat. The buyer pays it. Insurance is required at $200 and up.
+- **Seller details:** first and last name, phone, city, state, and 18 or older, asked once before the first listing goes to review. Only the seller and admins can see them. The public sees a first name, last initial, and state. A city shows only on listings with local pickup. ID, birth date, SSN, and bank details are left to Stripe.
 - **Optional cue questions:** joint protectors, handle, inlays, pin material, ferrule, and the weight and length of each piece. Buyers see "Not provided". Shaft listings still need all of them that apply.
 - **Local pickup:** the seller picks shipping only, shipping or pickup, or pickup only, and gives a city and state. Pickup-only items have no shipping charge and no BX Inspection.
 - **Chalk and tips:** short form. One photo, no video, no BX Inspection, optional description. Flaws are only asked for when opened or partly used.

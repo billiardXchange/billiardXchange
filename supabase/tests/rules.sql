@@ -44,6 +44,15 @@ select pg_temp.fails(format('update listings set status=''pending'' where id=%s'
 update listings set details = details || '{"s0.fer":"Natural material"}' where id=:lid;
 select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 's0.mat');
 update listings set details = details || '{"s0.mat":"Kielwood"}' where id=:lid;
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :lid), 'Add your name and phone');
+select pg_temp.fails('insert into seller_info (first_name,last_name,phone,city,state,is_adult) values (''Ana'',''Diaz'',''555'',''Kenosha'',''Wisconsin'',true)', 'phone');
+select pg_temp.fails('insert into seller_info (first_name,last_name,phone,city,state,is_adult) values (''Ana'',''Diaz'',''2625550100'',''Kenosha'',''12 Main St'',true)', 'state');
+select pg_temp.fails('insert into seller_info (first_name,last_name,phone,city,state,is_adult) values (''Ana'',''Diaz'',''2625550100'',''Kenosha'',''Wisconsin'',false)', 'is_adult');
+select pg_temp.fails(format('insert into seller_info (user_id,first_name,last_name,phone,city,state,is_adult) values (%L,''Ana'',''Diaz'',''2625550100'',''Kenosha'',''Wisconsin'',true)', :'bo'), 'row-level security');
+insert into seller_info (first_name,last_name,phone,city,state,is_adult) values ('ana','diaz','2625550100','Kenosha','Wisconsin',true);
+select pg_temp.eq('buyers see a first name, last initial, and state', (select display_name||'/'||location from profiles where id=:'ana'), 'Ana D./Wisconsin');
+select pg_temp.fails('update profiles set display_name=''Someone Else'' where id=auth.uid()', 'come from your seller details');
+update profiles set bio='Hi' where id=auth.uid();
 update listings set status='pending' where id=:lid;
 select pg_temp.fails(format('update listings set price_cents=99900 where id=%s', :lid), 'back to draft');
 select pg_temp.fails(format('insert into listing_media (listing_id,kind,slot,path) values (%s,''photo'',''p9'',%L)', :lid, :'ana'||'/'||:lid||'/9'), 'row-level security');
@@ -51,7 +60,10 @@ select pg_temp.fails(format('insert into listing_media (listing_id,kind,slot,pat
 set test.uid = :'bo';
 select pg_temp.eq('others cannot see pending', (select count(*) from listings), 0::bigint), pg_temp.eq('or its media', (select count(*) from listing_media), 0::bigint);
 update listings set status='live' where id=:lid;
+select pg_temp.eq('members cannot see private details', (select count(*) from seller_info), 0::bigint);
+insert into seller_info (first_name,last_name,phone,city,state,is_adult) values ('Bo','Lee','2625550101','Racine','Wisconsin',true);
 set test.uid = :'rev';
+select pg_temp.eq('regular reviewers cannot either', (select count(*) from seller_info), 0::bigint);
 select pg_temp.eq('a buyer cannot approve', (select status from listings where id=:lid), 'pending'::listing_status);
 select pg_temp.fails(format('update listings set status=''fixes'' where id=%s', :lid), 'Tell the seller');
 select pg_temp.fails(format('update listings set title=''Changed by staff'' where id=%s', :lid), 'back to draft');
@@ -61,6 +73,7 @@ select pg_temp.fails(format('update listings set status=''live'' where id=%s', :
 set role anon; set test.uid = '';
 select pg_temp.eq('visitors see live listings', (select count(*) from listings), 1::bigint), pg_temp.eq('search finds the tip', (select count(*) from listings where search @@ websearch_to_tsquery('english','moori')), 1::bigint);
 select pg_temp.fails('insert into listings (category) values (''Chalk'')', 'permission denied');
+select pg_temp.fails('select * from seller_info', 'permission denied');
 set role authenticated; set test.uid = :'ana';
 select pg_temp.fails(format('update listings set status=''sold'' where id=%s', :lid), 'Sellers cannot');
 insert into storage.objects (bucket_id,name) values ('listing-media', :'ana'||'/'||:lid||'/r'), ('listing-media', :'ana'||'/'||:lid||'/unused');
@@ -95,10 +108,11 @@ select pg_temp.eq('pickup needs no shipping charge', (select status from listing
 insert into listings (category, title, maker, condition, price_cents, description, flaws, details) values ('Cues', 'Short form cue', 'Test', 'Good', 15000, repeat('d',45), 'None',
   '{"n":"1","w1":"Ebony","jm":"Phenolic","pin":"Radial","b.str":"Yes","b.scr":"No","b.dent":"No","s0.mat":"Maple","s0.dia":"12.75","s0.tip":"Kamui","s0.str":"Yes","s0.scr":"No","s0.dent":"No","b.wt":"heavy"}') returning id as cue \gset
 insert into listing_media (listing_id, kind, slot, path) select :cue, 'photo', 'p'||i, :'bo'||'/'||:cue||'/'||i from generate_series(1,5) i;
-select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 'Not ready for review: production or custom, b.wt');
+select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 'Not ready for review: shipping charge, production or custom, b.wt');
 update listings set details = details - 'b.wt' - 's0.dia' where id=:cue; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 's0.dia');
 update listings set details = details || '{"s0.dia":"12.75"}' where id=:cue; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 'production or custom');
-update listings set details = details || '{"kind":"Custom"}' where id=:cue; update listings set status='pending' where id=:cue;
+update listings set details = details || '{"kind":"Custom"}' where id=:cue; select pg_temp.fails(format('update listings set status=''pending'' where id=%s', :cue), 'Not ready for review: shipping charge');
+update listings set ship_cents=2200 where id=:cue; update listings set status='pending' where id=:cue;
 select pg_temp.eq('a cue can skip the optional questions', (select status from listings where id=:cue), 'pending'::listing_status);
 select pg_temp.eq('searching copes with skipped answers', (select count(*) >= 0 from find_cues('{}'::jsonb)), true);
 -- more than four shafts: the rest are described together, and their flaws need a photo too
@@ -119,6 +133,9 @@ update listings set status='pending' where id=:chalk;
 select pg_temp.fails(format('insert into listing_fees (listing_id, fee_cents) values (%s, 0)', :chalk), 'permission denied');
 set test.uid = :'ana';
 select pg_temp.eq('ana is an admin', is_admin(), true);
+select pg_temp.eq('admins can see seller details', (select count(*) from seller_info), 2::bigint);
+update profiles set display_name='The Shop' where id=auth.uid(); update seller_info set city='Racine' where user_id=auth.uid();
+select pg_temp.eq('admins keep the public name they chose', (select display_name from profiles where id=auth.uid()), 'The Shop');
 select pg_temp.fails(format('select set_deal(%s, 30000, null)', :chalk), 'less than the price');
 select pg_temp.fails(format('select set_deal(%s, -1, null)', :chalk), 'check constraint');
 select set_deal(:chalk, 0, 500);

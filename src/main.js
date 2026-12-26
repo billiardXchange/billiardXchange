@@ -1,5 +1,5 @@
 import './style.css'; import './site.css';
-import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory, saleFee } from './rules.js';
+import { esc, COND, CATS, flawSlots, rollSlots, odd, nat, ivory, saleFee, STATES } from './rules.js';
 import { HERO, ICONS } from './art.js';
 import { db, run, $, usd, opts, toast, friendly, shape, LISTING } from './lib.js';
 import { cover, card, details, flaws, videos, photos, condText, shipping, pickup, heart } from './views.js';
@@ -7,7 +7,7 @@ import { FILTERED, spec, drawer, change, drop, filterBar } from './filters.js';
 import * as sell from './sell.js';
 
 const main = $('#main'), dlg = $('#dlg'), flt = $('#flt');
-let user = null, me = null, staff = false, admin = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', get: '', sort: 'new' };
+let user = null, me = null, info = null, staff = false, admin = false, saved = new Set(), turn = 0, filters = { q: '', c: '', cond: '', max: '', get: '', sort: 'new' };
 let specs = {}; // picked cue and shaft details
 const PAGE = 24, STATUS = { draft: 'Draft', pending: 'In review', fixes: 'Needs changes', live: 'Live', removed: 'Removed', sold: 'Sold' };
 
@@ -16,8 +16,8 @@ const page = (t, h) => { document.title = t ? `${t} | BilliardXchange` : 'Billia
 const signIn = () => { sessionStorage.setItem('next', location.pathname); go('/signin'); };
 
 async function whoAmI(session) {
-  user = session?.user || null; me = null; staff = admin = false; saved = new Set();
-  if (user) [me, staff, admin, saved] = await Promise.all([run(db.from('profiles').select().eq('id', user.id).maybeSingle()), run(db.rpc('is_staff')), run(db.rpc('is_admin')), run(db.from('saves').select('listing_id')).then(a => new Set(a.map(x => x.listing_id)))]);
+  user = session?.user || null; me = info = null; staff = admin = false; saved = new Set();
+  if (user) [me, info, staff, admin, saved] = await Promise.all([run(db.from('profiles').select().eq('id', user.id).maybeSingle()), run(db.from('seller_info').select().eq('user_id', user.id).maybeSingle()), run(db.rpc('is_staff')), run(db.rpc('is_admin')), run(db.from('saves').select('listing_id')).then(a => new Set(a.map(x => x.listing_id)))]);
 }
 function nav() {
   const a = [['/', 'Browse'], ['/sell', 'Sell'], ...(user ? [['/account', 'My locker']] : [['/signin', 'Sign in']]), ...(staff ? [['/review', 'Review desk']] : [])];
@@ -67,8 +67,8 @@ ${admin && r.status !== 'sold' ? deal(l) : ''}<div class="box"><h3>Disclosed fla
   async seller(handle, ok) {
     const p = await run(db.from('profiles').select().eq('handle', handle).maybeSingle()); if (!ok()) return;
     if (!p) return page('Not found', '<h1>Seller not found</h1><a href="/">Browse gear</a>');
-    const [ls, fol] = await Promise.all([run(db.from('listings').select(LISTING).eq('seller_id', p.id).eq('status', 'live').order('live_at', { ascending: false }).limit(100)), user && user.id !== p.id ? run(db.from('follows').select().eq('seller_id', p.id)) : []]); if (!ok()) return;
-    page(p.display_name, `<div class="row sp"><div class="stack" style="gap:8px"><h1>${esc(p.display_name)}</h1><span class="mute">@${esc(p.handle)}${p.location ? ', ' + esc(p.location) : ''}</span>${p.bio ? `<p class="pre">${esc(p.bio)}</p>` : ''}</div>${user?.id === p.id ? '<a class="btn" href="/account">Edit profile</a>' : `<button data-act="follow" data-id="${p.id}" aria-pressed="${!!fol.length}">${fol.length ? 'Following' : 'Follow'}</button>`}</div><h2>${ls.length} for sale</h2><div class="grid">${ls.map(r => card(shape(r), saved)).join('')}</div>`);
+    const [person, ls, fol] = await Promise.all([admin ? run(db.from('seller_info').select().eq('user_id', p.id).maybeSingle()) : null, run(db.from('listings').select(LISTING).eq('seller_id', p.id).eq('status', 'live').order('live_at', { ascending: false }).limit(100)), user && user.id !== p.id ? run(db.from('follows').select().eq('seller_id', p.id)) : []]); if (!ok()) return;
+    page(p.display_name, `<div class="row sp"><div class="stack" style="gap:8px"><h1>${esc(p.display_name)}</h1><span class="mute">@${esc(p.handle)}${p.location ? ', ' + esc(p.location) : ''}</span>${p.bio ? `<p class="pre">${esc(p.bio)}</p>` : ''}${admin ? `<span class="mute">Admin only: ${who(person)}</span>` : ''}</div>${user?.id === p.id ? '<a class="btn" href="/account">Edit profile</a>' : `<button data-act="follow" data-id="${p.id}" aria-pressed="${!!fol.length}">${fol.length ? 'Following' : 'Follow'}</button>`}</div><h2>${ls.length} for sale</h2><div class="grid">${ls.map(r => card(shape(r), saved)).join('')}</div>`);
   },
   async sell(id, ok) {
     if (!user) return signIn();
@@ -81,16 +81,17 @@ ${admin && r.status !== 'sold' ? deal(l) : ''}<div class="box"><h3>Disclosed fla
     page('My locker', `<div class="row sp"><h1>My locker</h1><button data-act="signout">Sign out</button></div>
 <div><div class="row sp" style="margin-bottom:16px"><h2>Selling</h2><a class="btn go" href="/sell">List an item</a></div>${mine.map(shape).map(l => `<div class="item"><div class="pic">${cover(l)}</div><div><h3>${l.t ? `<a href="/listing/${l.id}">${esc(l.t)}</a>` : `Untitled ${l.c.toLowerCase()} listing`}</h3><div class="row"><span class="tag ${l.status === 'fixes' ? 'warn' : ''}">${STATUS[l.status]}</span>${l.p ? `<span>${usd(l.p)}</span>` : ''}</div>${l.status === 'fixes' ? `<p>Reviewer: ${esc(l.row.reviewer_note)}</p>` : ''}${l.status === 'sold' ? '' : `<div class="row"><a class="btn" href="/sell/${l.id}">${l.status === 'draft' ? 'Finish listing' : 'Edit'}</a><button data-act="copy" data-id="${l.id}">Copy</button>${l.status === 'removed' ? '' : `<button data-act="remove" data-id="${l.id}">Remove</button>`}</div>`}</div></div>`).join('') || '<p>You have not listed anything yet.</p>'}</div>
 <div><h2 style="margin-bottom:16px">Saved</h2><div class="grid">${sv.map(r => card(shape(r), saved)).join('') || '<p class="full">Tap the heart on an item to save it here.</p>'}</div></div>
-<form id="pf" class="stack narrow"><h2>Public profile</h2><p class="mute">Anyone can see this. Leave out your address and phone number.</p><label>Display name<input id="p-name" required maxlength="40" value="${esc(me.display_name)}"></label><label>Handle<input id="p-handle" required pattern="[a-z0-9_]{3,24}" title="3 to 24 lowercase letters, numbers, or underscores" autocapitalize="none" value="${esc(me.handle)}"></label><label>City and state<input id="p-loc" maxlength="60" value="${esc(me.location)}"></label><label>About you<textarea id="p-bio" maxlength="500">${esc(me.bio)}</textarea></label><div><button class="go">Save profile</button></div></form>`);
+<form id="inf" class="stack narrow"><h2>Your seller details</h2><p class="mute">${info ? 'Private.' : 'Private. You need these before you can send a listing for review.'}</p>${infoFields(info)}<div><button class="go">Save details</button></div></form>
+<form id="pf" class="stack narrow"><h2>Public profile</h2><p class="mute">Anyone can see this. Leave out your address and phone number.</p>${admin ? `<label>Public name<input id="p-name" required maxlength="40" value="${esc(me.display_name)}"></label>` : `<p>Buyers see you as <b>${esc(me.display_name)}</b>${me.location ? `, ${esc(me.location)}` : ''}.</p>`}<label>Handle<input id="p-handle" required pattern="[a-z0-9_]{3,24}" title="3 to 24 lowercase letters, numbers, or underscores" autocapitalize="none" value="${esc(me.handle)}"></label><label>About you<textarea id="p-bio" maxlength="500">${esc(me.bio)}</textarea></label><div><button class="go">Save profile</button></div></form>`);
   },
   async review(_, ok) {
     if (!user) return signIn(); if (!staff) return page('Not found', '<h1>Page not found</h1><a href="/">Browse gear</a>');
-    const q = (await run(db.from('listings').select(LISTING).eq('status', 'pending').order('updated_at').limit(30))).map(shape); if (!ok()) return;
+    const q = (await run(db.from('listings').select(LISTING).eq('status', 'pending').order('updated_at').limit(30))).map(shape), people = admin && q.length ? await run(db.from('seller_info').select().in('user_id', q.map(l => l.row.seller_id))) : []; if (!ok()) return;
     page('Review desk', `<h1>Review desk</h1><h2>${q.length === 30 ? 'Next 30' : q.length} waiting for review</h2>${q.map(l => {
       const fl = [...odd(l)]; if (nat(l)) fl.push('Natural material is listed. The seller could not identify it. Look closely at the photos: ivory cannot be listed.');
       if (/unbranded|unknown/i.test(l.maker)) fl.push('No maker is named.'); if (/balabushka/i.test([l.t, l.maker, l.d].join(' '))) fl.push('It is called a Balabushka. Make sure it is not a GB production cue.'); if (ivory({ t: l.maker, d: Object.values(l.extra).join(' ') })) fl.push('Ivory is mentioned.');
       if (l.row.seller_pays_escrow) fl.push('The seller is paying for BX Inspection.'); const own = l.row.seller_id === user.id;
-      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, ${esc([shipping(l), pickup(l)].filter(Boolean).join('. '))}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${admin ? deal(l) : ''}${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
+      return `<div class="two rv"><div class="stack"><div class="shots">${photos(l).map(p => `<div><button class="zoom pic" data-act="zoom" data-url="${esc(p.x.url)}" data-lb="${esc(p.t)}" aria-label="Enlarge ${esc(p.t)}"><img src="${esc(p.x.url)}" alt=""></button><span class="mute">${esc(p.t)}</span></div>`).join('')}</div>${videos(l)}</div><div class="stack"><div><h3>${esc(l.t)}</h3><span class="mute">${esc(l.seller.display_name)}, ${usd(l.p)}, ${esc(l.cond)}, ${esc([shipping(l), pickup(l)].filter(Boolean).join('. '))}</span></div>${details(l)}<p class="pre">${esc(l.d)}</p><b>Disclosed flaws</b>${flaws(l)}<div class="box"><b>${fl.length ? 'Look closer' : 'No automatic flags'}</b>${fl.map(f => `<span>${f}</span>`).join('')}</div>${admin ? `<div class="box"><b>Seller, admin only</b><span>${who(people.find(p => p.user_id === l.row.seller_id))}</span></div>${deal(l)}` : ''}${own && !admin ? '<p>This is your own listing, so someone else has to review it.</p>' : `<div class="row"><button class="go" data-act="approve" data-id="${l.id}">Approve</button>${own ? `<a class="btn" href="/sell/${l.id}">Edit</a>` : `<button data-act="fix" data-id="${l.id}">Ask for changes</button>`}</div>`}</div></div>`; }).join('') || '<p>The queue is clear.</p>'}`);
   },
   signin() {
     if (user) return go('/account');
@@ -113,6 +114,19 @@ const ask = (h, body, btn, fn) => { dlg.innerHTML = `<form><h2 id="dt">${h}</h2>
   dlg.querySelector('form').onsubmit = async e => { e.preventDefault(); e.stopPropagation(); try { await fn(); dlg.close(); } catch (x) { toast(friendly(x)); } }; dlg.showModal(); };
 // Admins can give one listing its own selling fee or shipping charge.
 const deal = l => `<div class="box"><b>Admin only</b><span>Selling fee: ${usd(l.feeSet ?? saleFee(l.p))}${l.feeSet != null ? ', set by you' : ''}</span><span>Shipping: ${l.shipSet != null ? usd(l.shipSet) + ', set by you' : 'normal'}</span><div><button data-act="deal" data-id="${l.id}">Change fee or shipping</button></div></div>`;
+// Private details every seller gives once. Buyers see only the first name, last initial, and state.
+const phoneText = p => p ? `(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}` : '';
+const infoFields = i => `<div class="form"><label>First name<input id="i-first" autocomplete="given-name" required maxlength="30" value="${esc(i?.first_name)}"></label><label>Last name<input id="i-last" autocomplete="family-name" required maxlength="40" value="${esc(i?.last_name)}"></label></div><label>Phone number<input id="i-phone" type="tel" autocomplete="tel-national" required value="${esc(phoneText(i?.phone))}"></label><div class="form"><label>City<input id="i-city" autocomplete="address-level2" required minlength="2" maxlength="60" value="${esc(i?.city)}"></label><label>State<select id="i-state" required>${opts([['', 'Choose one'], ...STATES.map(s => [s, s])], i?.state || '')}</select></label></div><label class="ck"><input type="checkbox" id="i-adult" required ${i ? 'checked' : ''}>I am 18 or older</label><p class="mute">Buyers see only your first name, last initial, and state. Your full name, phone number, and city stay private between you and the site owner.</p>`;
+async function saveInfo() {
+  const v = id => $(id).value.trim(), phone = v('#i-phone').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  if (phone.length !== 10) { $('#i-phone').focus(); throw new Error('Type your 10-digit phone number, with the area code.'); }
+  if (!v('#i-first') || !v('#i-last') || v('#i-city').length < 2) throw new Error('Fill in your name and city.');
+  info = await run(db.from('seller_info').upsert({ user_id: user.id, first_name: v('#i-first'), last_name: v('#i-last'), phone, city: v('#i-city'), state: v('#i-state'), is_adult: $('#i-adult').checked, updated_at: new Date().toISOString() }).select().single());
+  me = await run(db.from('profiles').select().eq('id', user.id).single());
+}
+// Asks for the details the first time someone sends a listing for review, then carries on.
+const known = next => { if (info) return true; ask('Last step: who is selling?', '<p>We ask once, so every listing has a real person behind it.</p>' + infoFields(), 'Save and send for review', async () => { await saveInfo(); await next(); }); return false; };
+const who = i => i ? `${esc(i.first_name)} ${esc(i.last_name)}, ${phoneText(i.phone)}, ${esc(i.city)}, ${esc(i.state)}` : 'No seller details yet';
 const setStatus = (id, status, more = {}) => run(db.from('listings').update({ status, ...more }).eq('id', id).select('id').single());
 
 const A = {
@@ -148,14 +162,15 @@ const A = {
   },
   async signout() { await db.auth.signOut(); await whoAmI(null); go('/'); },
   forgot() { ask('Reset your password', `<label>Email<input id="r-email" type="email" required value="${esc($('#a-email').value)}"></label>`, 'Send link', async () => { await run(db.auth.resetPasswordForEmail($('#r-email').value, { redirectTo: location.origin + '/reset' })); toast('If that email has an account, a link is on its way.'); }); },
-  ...sell.actions, submit: b => sell.actions.submit(b, go)
+  ...sell.actions, submit: b => sell.actions.submit(b, go, known)
 };
 const F = {
   sf() { filters.q = $('#q').value; $('#shop').scrollIntoView(); return grid(); },
   async signinf() { try { const d = await run(db.auth.signInWithPassword({ email: $('#a-email').value, password: $('#a-pass').value })); await whoAmI(d.session); go(sessionStorage.getItem('next') || '/account'); sessionStorage.removeItem('next'); } catch (e) { $('#a-err').textContent = friendly(e); } },
   async signup() { const email = $('#a-email').value; try { const d = await run(db.auth.signUp({ email, password: $('#a-pass').value, options: { emailRedirectTo: location.origin + '/account' } })); if (d.session) { await whoAmI(d.session); return go('/account'); } page('Check your email', `<h1>Check your email</h1><p>We sent a link to ${esc(email)}. Open it to finish creating your account. If nothing arrives, look in your spam folder, or try signing in, because you may already have an account.</p>`); } catch (e) { $('#a-err').textContent = friendly(e); } },
   async newpass() { await run(db.auth.updateUser({ password: $('#a-pass').value })); toast('Password saved.'); go('/account'); },
-  async pf() { try { me = await run(db.from('profiles').update({ display_name: $('#p-name').value.trim(), handle: $('#p-handle').value.trim(), location: $('#p-loc').value.trim() || null, bio: $('#p-bio').value.trim() || null }).eq('id', user.id).select().single()); toast('Profile saved.'); } catch (e) { toast(e.code === '23505' ? 'That handle is taken. Try another.' : friendly(e)); } }
+  async inf() { try { await saveInfo(); toast('Your details are saved.'); route(); } catch (e) { toast(friendly(e)); } },
+  async pf() { try { me = await run(db.from('profiles').update({ ...(admin ? { display_name: $('#p-name').value.trim() } : {}), handle: $('#p-handle').value.trim(), bio: $('#p-bio').value.trim() || null }).eq('id', user.id).select().single()); toast('Profile saved.'); } catch (e) { toast(e.code === '23505' ? 'That handle is taken. Try another.' : friendly(e)); } }
 };
 const guard = async f => { try { await f(); } catch (e) { console.error(e); toast(friendly(e)); } };
 document.addEventListener('click', e => {
