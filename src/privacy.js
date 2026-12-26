@@ -16,10 +16,10 @@ export const PRIVACY = `<article class="stack doc"><h1>Privacy policy</h1><p cla
   '<b>Only you, on the site:</b> the items you save and the sellers you follow. Admins can reach this data if they need to fix a problem.'])}
 <p>We remove hidden location data from photos and videos before they are uploaded. A photo or video file can be opened by anyone who has its exact web address, even if the listing is no longer live, until the file is deleted.</p>
 <h2>How we use it</h2>${list([
-  'To run your account and show your listings.', 'To review listings and contact you about them.', 'To prevent fraud, enforce our rules, and keep the site safe.', 'To answer you when you write to us.', 'To follow the law.'])}
+  'To run your account and show your listings.', 'To review listings, and to email or call you about them.', 'To prevent fraud, enforce our rules, and keep the site safe.', 'To answer you when you write to us.', 'To follow the law.'])}
 <p>We do not sell your personal information, and we do not share it for advertising.</p>
 <h2>Companies that help us</h2><p>These companies handle data for us so the site can work:</p>${list([
-  '<b>Supabase:</b> accounts, the database, photos, and videos', '<b>Cloudflare:</b> delivers the website', '<b>Resend:</b> sends account emails, such as sign-up links', '<b>GoDaddy and Microsoft:</b> our support email', '<b>Google Fonts:</b> the lettering on the site. Google receives your IP address when your browser loads it.'])}
+  '<b>Supabase:</b> accounts, the database, photos, and videos', '<b>Cloudflare:</b> delivers the website', '<b>Resend:</b> sends our emails, such as sign-up links and updates about your listings', '<b>GoDaddy and Microsoft:</b> our support email', '<b>Google Fonts:</b> the lettering on the site. Google receives your IP address when your browser loads it.'])}
 <p>We may also share information if the law requires it, to protect someone from fraud or harm, or if the business is sold. A buyer of the business would have to honor this policy.</p>
 <h2>Payments</h2><p>Checkout is not open yet, and we do not collect card or bank details. We will update this page before it opens.</p>
 <h2>Cookies and tracking</h2><p>We do not use advertising or analytics trackers. Your browser stores a small file that keeps you signed in. Cloudflare may use a cookie to protect the site from attacks.</p>

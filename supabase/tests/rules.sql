@@ -150,4 +150,21 @@ select pg_temp.eq('visitors never see fees', (select count(*) from listing_fees)
 select pg_temp.fails(format('select set_deal(%s, 0, 0)', :chalk), 'permission denied');
 reset role; set role authenticated; set test.uid = :'ana'; select set_deal(:chalk, null, null);
 select pg_temp.eq('blank goes back to normal', (select count(*) from listing_fees), 0::bigint);
+-- emails
+reset role;
+select pg_temp.eq('emails so far go to the right people', (select string_agg(distinct kind, ',' order by kind) from outbox), 'live,review');
+update auth.users set email = left(id::text, 1) || '@example.com'; delete from outbox;
+set role authenticated; set test.uid = :'bo'; update listings set status='draft' where id=:cue; update listings set status='pending' where id=:cue; update listings set status='draft' where id=:cue; update listings set status='pending' where id=:cue;
+select pg_temp.fails('select * from outbox', 'permission denied'), pg_temp.fails('select * from mail_next(5)', 'permission denied'), pg_temp.fails('select mail_done(''[]'')', 'permission denied');
+reset role; select pg_temp.eq('each reviewer gets one email, even if it is sent twice', (select string_agg(user_id::text||kind, ',' order by user_id) from outbox), :'ana'||'review,'||:'rev'||'review');
+set role authenticated; set test.uid = :'rev'; update listings set status='fixes', reviewer_note='Closer photo' where id=:cue;
+reset role; select pg_temp.eq('the seller gets the note', (select user_id::text||(data->>'note') from outbox where kind='fixes'), :'bo'||'Closer photo');
+set role service_role;
+select pg_temp.eq('the server gets each email with an address', (select string_agg(email||'/'||kind, ',' order by email) from mail_next(10)), 'a@example.com/review,b@example.com/fixes,c@example.com/review');
+select pg_temp.eq('and does not get it again right away', (select count(*) from mail_next(10)), 0::bigint);
+select mail_done((select jsonb_agg(jsonb_build_object('id', id, 'ok', kind='fixes', 'stop', false, 'problem', 'busy')) from outbox));
+select pg_temp.eq('sent ones are done, others wait', (select string_agg(status, ',' order by id) from outbox), 'waiting,waiting,sent');
+update outbox set next_try = now(); select pg_temp.eq('waiting ones are tried again', (select count(*) from mail_next(10)), 2::bigint);
+update outbox set next_try = now(), created_at = now() - interval '4 days'; select pg_temp.eq('old ones are not sent late', (select count(*) from mail_next(10)), 0::bigint);
+reset role;
 \echo ALL RULES PASS

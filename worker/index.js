@@ -1,3 +1,4 @@
+import { sendMail } from './mail.js';
 // Facebook, iMessage, and similar apps do not run the website's code when someone shares a link.
 // This adds the photo, title, and price of a listing to the page before it is sent, so shared links show them.
 // It reads the database as a visitor would, so only live listings are ever shown.
@@ -26,6 +27,7 @@ async function preview(path, env) {
 }
 
 export default {
+  async scheduled(event, env) { await sendMail(env); },
   async fetch(req, env) {
     const page = await env.ASSETS.fetch(req);
     if (!/text\/html/.test(page.headers.get('content-type') || '')) return page;

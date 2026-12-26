@@ -10,6 +10,8 @@ A marketplace like Poshmark for pool gear. `prototype/index.html` is a working p
 - `src/privacy.js`: the privacy policy. Update it before the site collects, shares, or stores anything new
 - `src/filters.js`: cue, shaft, and case filters. The newest `find_cues` in `supabase/migrations` has the same rules for the database
 - `tests/cleanvideo.mjs`: checks that hidden location data is removed from videos
+- `worker/mail.js`: sends emails about listings every minute. It needs two secrets in Cloudflare, `SUPABASE_SECRET_KEY` and `RESEND_API_KEY`
+- `tests/mail.mjs`: checks those emails
 - `tests/previews.mjs`: checks the previews for shared links
 - `tests/e2e/run.sh`: walks through the site as a seller, reviewer, and visitor on a local database
 - `supabase/migrations`: the real database, covering accounts, listings, photos and videos, and review
